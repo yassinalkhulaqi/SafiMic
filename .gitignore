@@ -1,0 +1,39 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Node / Tauri frontend
+node_modules/
+dist/
+.cache/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Build outputs and local data
+/out/
+*.wav
+!tests/fixtures/**/*.wav
+*.onnx
+!vendor/**/*.onnx
+/bench-data/
+
+# Env and secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

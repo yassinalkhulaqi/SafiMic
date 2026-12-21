@@ -1,0 +1,103 @@
+# SafiMic Decisions
+
+ADR-style log. One entry per decision; newest last. Format: date, status, context, decision, consequences.
+
+## ADR-001 - Rust workspace with a pure core crate
+2026-12-21 - Accepted
+Context: The mission requires Rust for the core/desktop and forbids Python in the real-time path.
+Decision: Workspace with `safimic-core` (pure DSP, no I/O), `safimic-audio` (device/virtual-mic I/O),
+`safimic-net` (phone link), `safimic-cli` (offline engine), `safimic-desktop` (Tauri).
+Consequences: The core is testable without hardware; platform code stays isolated; Python is
+allowed only in `scripts/` for metric evaluation.
+
+## ADR-002 - Tauri v2 instead of egui for the desktop UI
+2026-12-21 - Accepted
+Context: Mission asks to choose after a spike, justified by size, latency and accessibility.
+Both build here (webkit2gtk-4.1 present). Audio never runs in the UI, so latency is equal.
+Decision: Tauri v2 with a small vanilla TypeScript frontend.
+Rationale: Arabic RTL and screen-reader accessibility are hard requirements; HTML gives both
+natively, egui does not. Size stays small because the WebView is part of the OS.
+Consequences: Linux needs webkit2gtk at runtime; Windows relies on WebView2 (preinstalled on 10/11).
+
+## ADR-003 - DeepFilterNet3 primary, RNNoise fallback
+2026-12-21 - Accepted
+Context: DeepFilterNet 0.5.6 (2023-08-31, MIT/Apache-2.0, weights dual-licensed) is the best
+open quality; the `deep_filter` crate on crates.io is stale (0.2.5, 2022) so it must be vendored.
+RNNoise is tiny and cheap; `nnnoiseless` is a pure-Rust port with no C build dependency.
+Decision: Vendor DeepFilterNet v0.5.6 (source + model, hashed) as the primary denoiser;
+`nnnoiseless` as the always-available fallback and light mode.
+Consequences: Larger repo (model ~8 MB); provenance file required; no cmake needed for RNNoise.
+
+## ADR-004 - QR-pinned TLS 1.3 instead of Noise for the phone link
+2026-12-21 - Accepted
+Context: The link must be encrypted, authenticated, low-latency and cheap on Android (small APK).
+Decision: TLS 1.3 with a desktop self-signed certificate; the QR carries its SHA-256 fingerprint
+and a one-time token. Android uses the platform TLS stack with a pinning TrustManager; no extra
+crypto library.
+Consequences: No Noise implementation needed on Kotlin; certificate generation via `rcgen`;
+the QR is the root of trust, so pairing UX must make shoulder surfing obvious.
+
+## ADR-005 - Linux virtual mic through pactl/PipeWire-Pulse commands
+2026-12-21 - Accepted
+Context: PipeWire with PulseAudio compatibility is required; no PipeWire on the build server.
+Decision: Create a null sink + remap source with `pactl` and play processed audio into the sink.
+Consequences: Works on both PipeWire (pipewire-pulse) and PulseAudio; no native PipeWire headers
+needed to build; cleanup must be robust (crash-safe) so the sink is not left behind.
+
+## ADR-006 - Windows virtual mic: third-party signed driver, never our own kernel driver
+2026-12-21 - Accepted
+Context: Kernel drivers need Microsoft signing. Virtual Audio Driver (VirtualDrivers) is MIT and
+has a SignPath-signed release (25.7.14) - but its signed INF targets Windows 11 (10.0...22000)
+per upstream issue #23, so Windows 10 users may need VB-CABLE. VB-CABLE is donationware; its
+licensing page allows distribution AS IS with attribution and donation visibility, but not
+modification or silent rebranding.
+Decision: Primary = Virtual Audio Driver, installed by the user through the vendor's package;
+Fallback = VB-CABLE through the official installer. We never bundle either by default.
+Consequences: The wizard must detect devices, verify signatures, and explain the installer.
+Windows 10 support may depend on VB-CABLE until upstream fixes the INF.
+
+## ADR-007 - MIT license for SafiMic
+2026-12-21 - Accepted
+Context: Dependencies are MIT/Apache-2.0 dual (DeepFilterNet), MIT (Virtual Audio Driver),
+MPL-2.0 (VAD sample parts, not linked). Mission says free and open source, no specific license.
+Decision: MIT for our code.
+Consequences: Compatible with all used dependencies; third-party notices must be shipped.
+
+## ADR-008 - 48 kHz mono internal rate
+2026-12-21 - Accepted
+Context: RNNoise and DeepFilterNet both operate at 48 kHz; virtual devices commonly run 48 kHz.
+Decision: Process mono at 48 kHz, resample only at the edges (rubato), duplicate to stereo on output.
+Consequences: One resampler location, simpler DSP, predictable latency.
+
+## ADR-009 - Benchmark metrics may use Python
+2026-12-21 - Accepted
+Context: PESQ/STOI/DNSMOS reference implementations are Python; the mission forbids Python only
+in the real-time path.
+Decision: `scripts/bench_quality.py` computes metrics; the Rust CLI produces audio + SI-SDR + timing.
+Consequences: CI needs Python for benchmarks only; runtime binaries never depend on it.
+
+## ADR-010 - Stacked branches, one per task
+2026-12-21 - Accepted
+Context: Mission: one branch per task, branched from the previous finished one; never touch main.
+Decision: Branch names follow `docs/...`, `ci/...`, `core/...`, `linux/...`, `windows/...`,
+`ui/...`, `android/...`, `packaging/...`, `hardening/...` and are recorded in `STATUS.md`.
+Consequences: The user reviews and merges; the agent never merges or pushes to main.
+
+## ADR-011 - cpal for device I/O
+2026-12-21 - Accepted
+Context: Need one engine API on Linux (ALSA/PipeWire) and Windows (WASAPI).
+Decision: `cpal` for capture/playback, `ringbuf` for lock-free SPSC.
+Consequences: Virtual mic routing is platform-specific code outside cpal; tests use a fake backend.
+
+## ADR-012 - No echo cancellation in v1
+2026-12-21 - Accepted
+Context: The DSP list in the mission does not include AEC; AEC is complex and quality-sensitive.
+Decision: Assume headphones for monitoring; document it in the UI help.
+Consequences: Speaker users may echo; can be revisited in v2.
+
+## ADR-013 - Phone link over TLS with self-signed cert is LAN-only
+2026-12-21 - Accepted
+Context: No cloud, no accounts. The desktop must be reachable from the phone.
+Decision: Bind the TLS server to the LAN interface only while the phone source is enabled;
+advertise host+port in the QR. USB mode uses adb port forwarding.
+Consequences: Corporate firewalls may block it; the UI shows a clear error and the USB alternative.

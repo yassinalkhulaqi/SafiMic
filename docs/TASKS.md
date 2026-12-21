@@ -1,0 +1,210 @@
+# SafiMic Tasks
+
+Every task has acceptance criteria (AC). A task is done only when its AC pass locally and in
+CI. Branches are stacked: each task branch starts from the previous finished branch
+(recorded in `STATUS.md`). Never merged to `main` by the agent.
+
+Legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
+
+## Phase 0 - Foundation
+
+### T0.1 Project documentation
+Branch: `docs/phase0-foundation`
+- [x] `docs/REQUIREMENTS.md`, `ARCHITECTURE.md` (diagrams), `THREAT_MODEL.md`, `TASKS.md`, `DECISIONS.md`, `RESEARCH.md`, `STATUS.md`, `MANUAL_TESTS.md`.
+- [x] Competitor research with sources and "what we do better".
+- [x] Technical claims verified (DeepFilterNet release/license, Windows driver, VB-CABLE terms, crates).
+- AC: all docs exist, Mermaid diagrams render on GitHub syntax, every external claim has a source, `git status` clean on the branch.
+
+## Phase 1 - CI first
+
+### T1.1 Rust CI (Linux)
+Branch: `ci/rust-linux`
+- [ ] GitHub Actions workflow: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `cargo build --release`.
+- [ ] Caches cargo registry + target dir keyed by `Cargo.lock`.
+- AC: workflow is green on a push containing the workspace skeleton; logs show all four jobs.
+
+### T1.2 Rust CI (Windows)
+Branch: `ci/windows` (stacked on T1.1)
+- [ ] Same checks on `windows-latest` (Tauri desktop crate excluded until Phase 5).
+- AC: green Windows job with the same test count as Linux.
+
+### T1.3 Android CI
+Branch: `ci/android` (stacked on T1.2)
+- [ ] Gradle build of the Android app on `ubuntu-latest` with the SDK action; uploads a debug APK artifact.
+- [ ] Signing uses GitHub secrets if present, else debug signing (stated in the log).
+- AC: APK artifact downloadable from the workflow run; signed with debug key when secrets are absent.
+
+### T1.4 Security and supply-chain CI
+Branch: `ci/security` (stacked on T1.3)
+- [ ] `cargo audit`, `cargo deny check`, `gitleaks` jobs; fail on high severity.
+- [ ] Dependabot config for cargo, gradle and github-actions.
+- AC: a deliberately vulnerable temp branch (not pushed) fails `cargo audit`; mainline is green.
+
+## Phase 2 - Core engine CLI
+
+### T2.1 Workspace skeleton + core frame types
+Branch: `core/skeleton`
+- [ ] Cargo workspace with `safimic-core`, `safimic-cli` (audio/net/desktop stubs later).
+- [ ] `AudioFrame` (48 kHz mono f32), `Stage` trait (`process`, `reset`, `set_enabled`), `ChainConfig` serde types, presets.
+- [ ] Unit tests: frame invariants, chain order, bypass equals dry signal bit-exactly in bypass mode.
+- AC: `cargo test -p safimic-core` passes; no `unsafe`; clippy clean.
+
+### T2.2 WAV processing CLI
+Branch: `core/wav-cli`
+- [ ] `safimic-cli process in.wav out.wav --preset meeting --stage denoise=on,...`.
+- [ ] hound-based WAV read/write, mono downmix, sample-rate conversion to 48 kHz, float PCM out.
+- [ ] Integration test on a generated sine + noise fixture; output length equals input (± resampler tail, documented).
+- AC: byte-level round-trip of an untouched WAV under `--bypass`; tests pass.
+
+### T2.3 RNNoise denoiser (fallback engine)
+Branch: `core/rnnoise`
+- [ ] `nnnoiseless` (pure Rust RNNoise) behind the `Denoiser` trait; 480-sample frames, internal buffering.
+- [ ] Measures and reports the engine's algorithmic delay.
+- [ ] Test: noise-only input is attenuated by > 10 dB; speech fixture is not attenuated by > 3 dB on average.
+- AC: tests pass; no C dependency; latency test recorded.
+
+### T2.4 DeepFilterNet3 (primary engine, pinned + vendored)
+Branch: `core/deepfilternet`
+- [ ] Vendor DeepFilterNet v0.5.6 (source + model), pin commit hash, record SHA-256 of every vendored file in `vendor/deepfilternet/PROVENANCE.md`.
+- [ ] Integrate as `Denoiser`; graceful fallback to RNNoise on init failure.
+- [ ] Test: same fixtures as T2.3; output is finite; determinism test (same input twice = same output).
+- AC: `cargo test` passes; provenance file lists licenses (MIT/Apache-2.0) and hashes; build works offline after vendoring.
+
+### T2.5 Full DSP chain
+Branch: `core/dsp-chain`
+- [ ] HPF, gate+VAD, EQ presets, de-esser, compressor, AGC, limiter, optional de-reverb.
+- [ ] Strength 0-100 mapping; preset table; per-stage bypass.
+- [ ] Tests per stage: impulse/frequency response sanity, no NaN/Inf on extreme input (silence, full-scale, DC), gain-staging test (limiter never exceeds -1 dBTP on 0 dBFS input).
+- AC: all stage tests pass; full chain is stable on 60 s of speech.
+
+### T2.6 Benchmark harness + quality report
+Branch: `core/bench`
+- [ ] Pinned dataset manifest (VCTK speech + noise set, SHA-256 per file), download script, mixing script (5 noise classes, fixed seeds).
+- [ ] `safimic-cli bench` JSON output; `scripts/bench_quality.py` for PESQ/STOI/DNSMOS; SI-SDR in Rust.
+- [ ] Report generator writes `docs/BENCHMARKS.md` with raw vs RNNoise vs DFN3 vs full chain.
+- AC: numbers reproducible on two consecutive runs (identical dataset); report includes hardware and versions.
+
+### T2.7 Latency measurement
+Branch: `core/latency`
+- [ ] Impulse loopback through the chain at 480-sample blocks; report median/p95 added latency in ms.
+- [ ] CI threshold check against the 40 ms budget.
+- AC: measured number reported in `docs/BENCHMARKS.md`; test fails if > 40 ms.
+
+### T2.8 Soak harness
+Branch: `core/soak`
+- [ ] `safimic-cli soak --hours N`: synthetic speech + noise loop, tracks RSS, xruns, sample drift.
+- [ ] 1-hour mode in CI (nightly), 8-hour mode manual.
+- AC: 1 h run: RSS growth < 5 MB, zero xruns, zero drift; 8 h run recorded in `MANUAL_TESTS.md` or executed here and logged.
+
+## Phase 3 - Linux real-time + virtual mic
+
+### T3.1 cpal capture/playback engine
+Branch: `linux/rt-engine`
+- [ ] Full-duplex engine with lock-free rings, xrun counters, device hotplug, graceful shutdown.
+- [ ] Fake-device backend for tests (deterministic clocks).
+- AC: unit tests on the ring/дrop policy; no allocation in callback (verified by a counting allocator test).
+
+### T3.2 PipeWire virtual microphone
+Branch: `linux/virtmic`
+- [ ] `pactl` null sink + remap source lifecycle (create, detect, cleanup on exit/crash via `trap`/atexit).
+- [ ] Wizard detection helpers (is PipeWire running, does the source appear).
+- AC: shell-level integration test with a mocked `pactl`; real test documented in `MANUAL_TESTS.md` (no PipeWire on this server).
+
+### T3.3 Linux app loop
+Branch: `linux/app`
+- [ ] End-to-end: mic → DSP → virtual mic, with a headless `--no-ui` mode and stats output.
+- AC: runs 5 minutes on fake devices without xruns; documented manual test on a real desktop.
+
+## Phase 4 - Windows real-time + virtual mic
+
+### T4.1 Windows WASAPI engine
+Branch: `windows/rt-engine`
+- [ ] cpal WASAPI host with shared-mode 48 kHz, same engine API as Linux.
+- AC: cross-compile check in CI (windows job); runtime verified on a real machine (manual).
+
+### T4.2 Windows virtual mic integration
+Branch: `windows/virtmic`
+- [ ] Detect Virtual Audio Driver / VB-CABLE devices by name pattern; route processed audio to the virtual speaker.
+- [ ] Wizard steps with official installer links; signature check before use.
+- AC: device detection unit tests with recorded device lists; installation steps in `MANUAL_TESTS.md`.
+
+## Phase 5 - Desktop UI
+
+### T5.1 Tauri shell + main screen
+Branch: `ui/shell`
+- [ ] Tauri v2 app; single main screen: power, source picker, strength, meters, before/after, presets.
+- [ ] Tray icon with enable/disable/quit; settings persistence.
+- AC: `cargo tauri build` succeeds on Linux; UI test (Playwright) loads the page and toggles state; screenshots in `docs/`.
+
+### T5.2 Internationalization (EN/AR, RTL)
+Branch: `ui/i18n`
+- [ ] JSON catalogs, `dir="rtl"` for Arabic, Arabic font fallback, all strings externalized.
+- AC: Playwright test switches to Arabic and asserts `dir=rtl` and translated labels.
+
+### T5.3 First-run wizard + accessibility pass
+Branch: `ui/wizard`
+- [ ] Wizard: detect virtual mic, guide install, playback test, finish.
+- [ ] Keyboard navigation, ARIA labels, AA contrast.
+- AC: axe-core reports zero serious violations; full flow doable by keyboard only.
+
+## Phase 6 - Android app + pairing + phone source
+
+### T6.1 Android app skeleton
+Branch: `android/skeleton`
+- [ ] Kotlin, minSdk 26, single activity, no INTERNET permission, UI: status, level, mute, connect info.
+- AC: debug APK builds in CI and is < 10 MB.
+
+### T6.2 QR pairing + TLS link (Android side)
+Branch: `android/link`
+- [ ] QR scan (zxing-core), TLS client pinned to the QR fingerprint, token handshake.
+- AC: instrumentation test against a local mock server; wrong fingerprint fails; correct one connects.
+
+### T6.3 Phone source (desktop side)
+Branch: `desktop/phone-source`
+- [ ] `safimic-net`: TLS server, Opus decode, adaptive jitter buffer, stats; adb USB mode.
+- [ ] Desktop UI source picker shows the phone.
+- AC: loopback test phone simulator (Rust test client) streams 60 s; loss injection 5%: PLC engaged, latency within budget.
+
+### T6.4 End-to-end phone test
+Branch: `android/e2e`
+- [ ] Documented manual test: real phone → desktop → virtual mic in Discord/Zoom.
+- AC: `MANUAL_TESTS.md` steps with expected results; no crash in 30 min.
+
+## Phase 7 - Packaging
+
+### T7.1 Windows installer
+Branch: `packaging/windows`
+- [ ] NSIS `.exe` from Tauri bundler; per-user install; uninstaller; driver step is a link.
+- AC: artifact uploaded by CI; install/uninstall steps documented.
+
+### T7.2 Linux packages
+Branch: `packaging/linux`
+- [ ] `.deb` and AppImage artifacts from CI.
+- AC: `dpkg -c` shows expected files; AppImage runs `--version` (manual test).
+
+### T7.3 Android APK
+Branch: `packaging/android`
+- [ ] Release APK, signed from secrets if available, else debug-signed and clearly labeled.
+- AC: artifact uploaded; size < 10 MB; `aapt dump badging` shows minSdk 26 and no INTERNET permission.
+
+### T7.4 Pre-release
+Branch: `release/prerelease`
+- [ ] Tag the latest branch and publish a GitHub pre-release with all artifacts and checksums.
+- AC: pre-release visible with 3 artifacts + SHA256SUMS.
+
+## Phase 8 - Hardening and wrap-up
+
+### T8.1 Security hardening
+Branch: `hardening/security`
+- [ ] Fuzz the link parser (cargo-fuzz, 10 min in CI nightly); `cargo audit`/`deny`/`gitleaks` clean.
+- AC: no crashes in 10 min fuzz corpus; findings fixed or documented.
+
+### T8.2 Soak + final measurements
+Branch: `hardening/measure`
+- [ ] 8-hour soak executed, all NFR numbers re-measured on final code.
+- AC: `docs/BENCHMARKS.md` updated with final numbers and hardware.
+
+### T8.3 Documentation and final report
+Branch: `docs/final`
+- [ ] README in Arabic + English with screenshots and install steps; `docs/FINAL_REPORT.md`; `DONE` file.
+- AC: README renders both languages; every target either measured or listed in `MANUAL_TESTS.md`; `DONE` exists.
