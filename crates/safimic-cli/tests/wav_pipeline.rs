@@ -159,6 +159,85 @@ fn stage_override_can_disable_highpass() {
 }
 
 #[test]
+fn stage_override_can_enable_dereverb() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("reverb.wav");
+    let off = dir.path().join("off.wav");
+    let on = dir.path().join("on.wav");
+
+    let sr = 48_000usize;
+    let n = 2 * sr;
+    let mut signal = vec![0.0f32; n];
+    let mut state = 1u32;
+    for impulse in [0usize, 9600, 19200, 28800] {
+        signal[impulse] += 0.5;
+        for j in 1..9600.min(n - impulse) {
+            let t = j as f32 / sr as f32;
+            let env = (-6.9 * t / 0.5).exp();
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let noise = (state >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0;
+            signal[impulse + j] += 0.08 * env * noise;
+        }
+    }
+    let samples: Vec<i16> = signal.iter().map(|s| (s * 20_000.0) as i16).collect();
+    write_int_wav(&input, 48_000, 1, &samples);
+
+    let mut config = ChainConfig::from_preset(Preset::Meeting);
+    config.denoise.enabled = false;
+    let disable_all = [
+        "highpass",
+        "gate",
+        "eq",
+        "deesser",
+        "compressor",
+        "agc",
+        "limiter",
+    ];
+    let mut off_overrides: Vec<(String, bool)> =
+        disable_all.iter().map(|s| (s.to_string(), false)).collect();
+    off_overrides.push(("dereverb".to_string(), false));
+    let mut on_overrides = off_overrides.clone();
+    on_overrides.pop();
+    on_overrides.push(("dereverb".to_string(), true));
+
+    for (output, overrides) in [(&off, off_overrides), (&on, on_overrides)] {
+        process_file(
+            &input,
+            output,
+            &ProcessOptions {
+                config: config.clone(),
+                stage_overrides: overrides,
+                ..ProcessOptions::default()
+            },
+        )
+        .unwrap();
+    }
+
+    let (_, off_samples) = read_float_wav(&off);
+    let (_, on_samples) = read_float_wav(&on);
+    assert_eq!(off_samples.len(), signal.len());
+    assert_eq!(on_samples.len(), signal.len());
+
+    let tail_rms = |x: &[f32]| {
+        let mut sum = 0.0f64;
+        let mut count = 0usize;
+        for impulse in [0usize, 9600, 19200, 28800] {
+            for s in &x[impulse + 4_800..(impulse + 9_000).min(x.len())] {
+                sum += (*s as f64) * (*s as f64);
+                count += 1;
+            }
+        }
+        (sum / count as f64).sqrt() as f32
+    };
+    let before = tail_rms(&off_samples);
+    let after = tail_rms(&on_samples);
+    assert!(
+        after < before * 0.7,
+        "dereverb did not reduce the tail: {before} -> {after}"
+    );
+}
+
+#[test]
 fn unknown_stage_is_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let input = dir.path().join("in.wav");

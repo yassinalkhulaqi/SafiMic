@@ -43,7 +43,7 @@ impl DspChain {
         config: &ChainConfig,
         mut make_denoiser: impl FnMut(&DenoiseConfig) -> Box<dyn Denoiser>,
     ) -> Self {
-        use crate::stages::{Agc, Compressor, Deesser, Eq, Gate, Limiter};
+        use crate::stages::{Agc, Compressor, Deesser, Dereverb, Eq, Gate, Limiter};
 
         let mut stages: Vec<Box<dyn Stage>> = Vec::new();
         stages.push(Box::new(crate::stages::Highpass::new(
@@ -54,6 +54,7 @@ impl DspChain {
                 &config.denoise,
             ))));
         }
+        stages.push(Box::new(Dereverb::new(&config.dereverb)));
         stages.push(Box::new(Gate::new(&config.gate)));
         stages.push(Box::new(Eq::new(&config.eq)));
         stages.push(Box::new(Deesser::new(&config.deesser)));
@@ -63,6 +64,7 @@ impl DspChain {
         let mut chain = Self::new(stages);
         chain.set_enabled("highpass", config.highpass.enabled);
         chain.set_enabled("denoise", config.denoise.enabled);
+        chain.set_enabled("dereverb", config.dereverb.enabled);
         chain.set_enabled("gate", config.gate.enabled);
         chain.set_enabled("eq", config.eq.enabled);
         chain.set_enabled("deesser", config.deesser.enabled);
@@ -199,5 +201,52 @@ mod tests {
         for name in STAGE_ORDER {
             assert!(seen.insert(name), "duplicate stage {name}");
         }
+    }
+
+    #[test]
+    fn chain_follows_the_canonical_stage_order() {
+        let chain = DspChain::from_config(&ChainConfig::default());
+        let names = chain.stage_names();
+        let mut positions = names.iter().map(|n| {
+            STAGE_ORDER
+                .iter()
+                .position(|o| o == n)
+                .unwrap_or_else(|| panic!("stage {n} missing from STAGE_ORDER"))
+        });
+        assert!(positions.next().is_some());
+        assert!(
+            positions.is_sorted(),
+            "stages out of canonical order: {names:?}"
+        );
+    }
+
+    #[test]
+    fn full_chain_is_stable_on_60s_of_speech() {
+        use crate::testutil;
+        use crate::Preset;
+
+        let speech = testutil::speech_like(60.0);
+        let mut noise_state = 3u32;
+        let noisy: Vec<f32> = speech
+            .iter()
+            .map(|s| s + 0.02 * testutil::lcg_noise(&mut noise_state))
+            .collect();
+        // NoisyRoom enables every stage, so it is a superset of the other presets.
+        let config = ChainConfig::from_preset(Preset::NoisyRoom);
+        let mut chain = DspChain::from_config(&config);
+        assert!(chain.stage_names().contains(&"dereverb"));
+        let mut peak = 0.0f32;
+        for block in noisy.chunks(crate::BLOCK_SIZE) {
+            let mut padded = block.to_vec();
+            padded.resize(crate::BLOCK_SIZE, 0.0);
+            let mut frame = AudioFrame::from_samples(padded);
+            chain.process(&mut frame);
+            assert!(
+                frame.samples().iter().all(|s| s.is_finite()),
+                "non-finite output"
+            );
+            peak = peak.max(frame.peak());
+        }
+        assert!(peak <= 1.0, "limiter exceeded: {peak}");
     }
 }

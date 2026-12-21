@@ -125,3 +125,23 @@ hashes in `SHA256SUMS`) and implement `Denoiser` in the new `safimic-dfn` crate.
 dependency-light (RNNoise only).
 Consequences: The chain must be created on its worker thread (already the design); the DFN
 model (~8 MB) is embedded in the binary; release builds with LTO are slow on 2-core machines.
+
+## ADR-016 - De-reverb kept: STFT late-tail suppressor with a blind T60 estimate
+2026-12-21 - Accepted
+Context: T2.5 asks for an optional de-reverb stage, kept only if it measurably helps. A
+candidate was implemented as a 256/128 STFT (sqrt-Hann, perfect reconstruction) that estimates
+the late tail per bin as the decayed peak of recently emitted power (diffuse-field model) and
+Wiener-weights the current spectrum against it. The decay constant is estimated online from
+free-decay segments (least-squares slope per run), so no room calibration is needed.
+Decision: Keep it, disabled by default and enabled in the Noisy Room preset.
+Measurement (this server, debug tests, 3 s speech-like signal convolved with a synthetic RIR,
+T60 0.6 s, C50 3 dB, normalized to the dry RMS): SI-SDR 0.03 dB -> 2.64 dB after the stage
+(+2.6 dB); the blind estimate converged to 0.59 s; pause-tail energy fell from -7.6 dB to
+-19.5 dB relative to speech (about 12 dB). A summed-power estimator was also tried: its best
+setting reached only +2.3 dB and degraded faster with over-subtraction, so the peak-decay model
+was chosen. Parameter sweep (over-subtraction 0.3-1.5, floor -6 to -15 dB) showed the chosen
+setting (alpha 1.0 at amount 1.0, floor -12 dB) is on a flat part of the curve, not a spike.
+Consequences: Adds 5.33 ms of algorithmic latency (one 256-sample window); the chain with
+DeepFilterNet is then 35.3 ms, still under the 40 ms budget. The sustained-vowel attenuation
+that this trade-off implies must be judged by ear: MT-11 (real room) and the T2.6 benchmark
+with PESQ/DNSMOS will confirm or overturn it.

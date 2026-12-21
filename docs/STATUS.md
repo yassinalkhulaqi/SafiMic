@@ -4,9 +4,10 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 1 started: Rust workspace skeleton + Linux CI on `ci/rust-linux` (T1.1). Local
-fmt/clippy/test/build pass; the CI run itself is pending user verification. Nothing is merged
-yet (the user merges).
+Phase 2 in progress on `core/dsp-chain` (T2.5): the full DSP chain with all 7 stages,
+including de-reverb (kept after measurement, ADR-016). 61 core tests, 8 CLI integration tests
+and 4 DFN engine tests pass locally; fmt/clippy/release build pass. The CI runs themselves
+are still pending user verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -21,12 +22,12 @@ yet (the user merges).
 | 7 | `core/wav-cli` | T2.2 WAV CLI | done (verified locally) | yes |
 | 8 | `core/rnnoise` | T2.3 RNNoise | done (verified locally) | yes |
 | 9 | `core/deepfilternet` | T2.4 DeepFilterNet3 | done (verified locally) | yes |
-| 10 | `core/dsp-chain` | T2.5 Full DSP chain | in progress (6/7 stages) | yes |
+| 10 | `core/dsp-chain` | T2.5 Full DSP chain | done (verified locally) | yes |
 
 ## Next
 
-T2.5 remaining: de-reverb (measure first; drop if it does not help). Then T2.6 benchmark
-harness, T2.7 latency, T2.8 soak, then the Linux real-time engine.
+T2.6 benchmark harness (quality report with PESQ/STOI/DNSMOS on a public dataset), then T2.7
+latency, T2.8 soak, then the Linux real-time engine.
 
 ## Build environment verification (this server)
 

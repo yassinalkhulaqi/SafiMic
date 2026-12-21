@@ -81,11 +81,11 @@ Branch: `core/deepfilternet`
 ### T2.5 Full DSP chain
 Branch: `core/dsp-chain`
 - [x] HPF (earlier), gate+VAD-level gate, EQ presets, de-esser, compressor, AGC, limiter.
-- [ ] Optional de-reverb (only if it measurably helps).
+- [x] Optional de-reverb (kept: measured to help, see ADR-016).
 - [x] Strength 0-100 mapping; preset table; per-stage bypass.
 - [x] Tests per stage: impulse/frequency response sanity, no NaN/Inf on extreme input (silence, full-scale, DC), gain-staging test (limiter never exceeds -1 dBTP on 0 dBFS input).
 - AC: all stage tests pass; full chain is stable on 60 s of speech.
-- Progress 2026-12-21: 6 of 7 stages done, 54 core tests pass. De-esser crossover bug found by its own test (phase-mismatched `s - high` split could *add* energy; fixed with a matched low-pass). De-reverb still open - the mission allows dropping it if it does not measurably help, which must be measured before deciding.
+- Progress 2026-12-21: all 7 stages done, 61 core tests pass. De-esser crossover bug found by its own test (phase-mismatched `s - high` split could *add* energy; fixed with a matched low-pass). De-reverb: STFT late-tail suppression with a blind T60 estimate; on synthetic reverberant speech it improves SI-SDR by +2.6 dB and cuts the tail by ~12 dB (ADR-016), so it is kept (off by default, on in Noisy Room). A 60 s full-chain stability test (Noisy Room, all stages) passes. Latency with DFN + de-reverb: 35.3 ms, under the 40 ms budget.
 
 ### T2.6 Benchmark harness + quality report
 Branch: `core/bench`
