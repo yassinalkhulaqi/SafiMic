@@ -4,14 +4,16 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 0 (foundation docs) is complete on `docs/phase0-foundation`. Nothing is merged yet
-(the user merges). Next task: T1.1 (Rust CI on Linux).
+Phase 1 started: Rust workspace skeleton + Linux CI on `ci/rust-linux` (T1.1). Local
+fmt/clippy/test/build pass; the CI run itself is pending user verification. Nothing is merged
+yet (the user merges).
 
 ## Branch order (stacked)
 
 | # | Branch | Task | State | Pushed |
 |---|---|---|---|---|
 | 1 | `docs/phase0-foundation` | T0.1 documentation | done | yes |
+| 2 | `ci/rust-linux` | T1.1 Rust CI (Linux) | in progress (local checks pass) | yes |
 
 ## Build environment verification (this server)
 

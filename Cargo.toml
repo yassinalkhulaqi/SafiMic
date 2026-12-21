@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/safimic-core", "crates/safimic-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/yassinalkhulaqi/SafiMic"
+rust-version = "1.85"
+
+[workspace.dependencies]
+safimic-core = { path = "crates/safimic-core" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+
+[profile.soak]
+inherits = "release"
+debug = 1
