@@ -5,6 +5,7 @@
 
 pub mod chain;
 pub mod config;
+pub mod denoise;
 pub mod dsp;
 pub mod frame;
 pub mod stage;
@@ -16,9 +17,10 @@ pub use config::{
     DenoiseEngine, DereverbConfig, EqConfig, EqPreset, GateConfig, HighpassConfig, LimiterConfig,
     Preset,
 };
+pub use denoise::{Denoiser, RnnNoise};
 pub use frame::AudioFrame;
 pub use stage::Stage;
-pub use stages::{Gain, Highpass};
+pub use stages::{Denoise, Gain, Highpass};
 
 /// Internal sample rate, in hertz. All DSP runs at this rate.
 pub const SAMPLE_RATE: u32 = 48_000;

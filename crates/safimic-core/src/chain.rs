@@ -32,10 +32,18 @@ impl DspChain {
     /// Every implemented stage is inserted in canonical order and then enabled or bypassed
     /// according to the configuration, so the UI can toggle stages without rebuilding.
     pub fn from_config(config: &ChainConfig) -> Self {
-        let mut chain = Self::new(vec![Box::new(crate::stages::Highpass::new(
+        let mut stages: Vec<Box<dyn Stage>> = Vec::new();
+        stages.push(Box::new(crate::stages::Highpass::new(
             config.highpass.cutoff_hz,
-        ))]);
+        )));
+        if config.denoise.enabled {
+            stages.push(Box::new(crate::stages::Denoise::new(Box::new(
+                crate::denoise::RnnNoise::new(),
+            ))));
+        }
+        let mut chain = Self::new(stages);
         chain.set_enabled("highpass", config.highpass.enabled);
+        chain.set_enabled("denoise", config.denoise.enabled);
         chain
     }
 

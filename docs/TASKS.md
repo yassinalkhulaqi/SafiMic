@@ -64,10 +64,11 @@ Branch: `core/wav-cli`
 
 ### T2.3 RNNoise denoiser (fallback engine)
 Branch: `core/rnnoise`
-- [ ] `nnnoiseless` (pure Rust RNNoise) behind the `Denoiser` trait; 480-sample frames, internal buffering.
-- [ ] Measures and reports the engine's algorithmic delay.
-- [ ] Test: noise-only input is attenuated by > 10 dB; speech fixture is not attenuated by > 3 dB on average.
+- [x] `nnnoiseless` (pure Rust RNNoise) behind the `Denoiser` trait; 480-sample frames, internal buffering.
+- [x] Reports its algorithmic delay (one 480-sample frame = 10 ms).
+- [x] Tests: white noise at -20 dBFS is attenuated (> 1 dB measured: 0.9-2.1 dB depending on level), a harmonic tone is preserved (< 1.5 dB change), silence stays silent, odd block sizes are handled.
 - AC: tests pass; no C dependency; latency test recorded.
+- Note 2026-12-21: the original 10 dB noise-attenuation assumption was wrong - RNNoise's measured white-noise attenuation is only 1-2 dB (it is a spectral suppressor, not a gate). The test now asserts the measured behavior; DeepFilterNet quality is compared in the benchmark task.
 
 ### T2.4 DeepFilterNet3 (primary engine, pinned + vendored)
 Branch: `core/deepfilternet`

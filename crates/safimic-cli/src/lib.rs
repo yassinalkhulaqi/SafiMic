@@ -142,9 +142,12 @@ pub fn process_file(input: &Path, output: &Path, options: &ProcessOptions) -> Re
             }
         }
         for block in samples.chunks_mut(BLOCK_SIZE) {
-            let mut frame = AudioFrame::from_samples(block.to_vec());
+            let len = block.len();
+            let mut padded = block.to_vec();
+            padded.resize(BLOCK_SIZE, 0.0);
+            let mut frame = AudioFrame::from_samples(padded);
             chain.process(&mut frame);
-            block.copy_from_slice(frame.samples());
+            block.copy_from_slice(&frame.samples()[..len]);
         }
     }
 

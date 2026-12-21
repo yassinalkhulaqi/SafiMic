@@ -123,11 +123,13 @@ fn stage_override_can_disable_highpass() {
     let samples: Vec<i16> = vec![16384; 24_000];
     write_int_wav(&input, 48_000, 1, &samples);
 
+    let mut config = ChainConfig::from_preset(Preset::Meeting);
+    config.denoise.enabled = false;
     process_file(
         &input,
         &output,
         &ProcessOptions {
-            config: ChainConfig::from_preset(Preset::Meeting),
+            config,
             stage_overrides: vec![("highpass".to_string(), false)],
             ..ProcessOptions::default()
         },
