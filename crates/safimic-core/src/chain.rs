@@ -1,6 +1,6 @@
 //! Ordered DSP chain.
 
-use crate::{AudioFrame, Stage};
+use crate::{AudioFrame, ChainConfig, Stage};
 
 /// Canonical order of the processing stages, matching `ARCHITECTURE.md`.
 pub const STAGE_ORDER: [&str; 9] = [
@@ -25,6 +25,18 @@ impl DspChain {
     /// Builds a chain from stages; the order is preserved.
     pub fn new(stages: Vec<Box<dyn Stage>>) -> Self {
         Self { stages }
+    }
+
+    /// Builds the chain described by a configuration.
+    ///
+    /// Every implemented stage is inserted in canonical order and then enabled or bypassed
+    /// according to the configuration, so the UI can toggle stages without rebuilding.
+    pub fn from_config(config: &ChainConfig) -> Self {
+        let mut chain = Self::new(vec![Box::new(crate::stages::Highpass::new(
+            config.highpass.cutoff_hz,
+        ))]);
+        chain.set_enabled("highpass", config.highpass.enabled);
+        chain
     }
 
     /// Processes one frame through every stage.
