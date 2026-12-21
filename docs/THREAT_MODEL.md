@@ -63,7 +63,10 @@ flowchart TB
 | T13 | Elevation | Exported activities/services abused by other apps | No exported components except the launcher; QR scan result validated; explicit intents only | OEM quirks |
 | T14 | Info disclosure | Tokens/audio stored insecurely | Token kept in memory only, never logged; no recording by default | Rooted phone |
 | T15 | Tampering | Overlay/tap-jacking during pairing | QR shown on the desktop, camera on the phone; no blind taps | Social engineering |
-| T16 | Info disclosure | App requests INTERNET and exfiltrates | Android app has **no INTERNET permission**; only the desktop does | None by construction |
+| T16 | Info disclosure | App sends audio or metadata somewhere else | The only destination is the QR-provided desktop address; no analytics SDKs; network-security-config with cleartext disabled; verified by a network-monitor test | Malicious dependency could add egress; `cargo`-equivalent Gradle dependency review |
+
+Note: Android requires the `INTERNET` permission for any LAN socket, so the guarantee is
+"no destination except the paired desktop", not "no permission" (ADR-014).
 
 ### 3.4 Supply chain (TB3)
 

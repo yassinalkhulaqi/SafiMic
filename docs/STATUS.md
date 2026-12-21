@@ -15,6 +15,7 @@ yet (the user merges).
 | 1 | `docs/phase0-foundation` | T0.1 documentation | done | yes |
 | 2 | `ci/rust-linux` | T1.1 Rust CI (Linux) | in progress (local checks pass) | yes |
 | 3 | `ci/windows` | T1.2 Rust CI (Windows) | in progress (pending CI) | yes |
+| 4 | `ci/android` | T1.3 Android CI | in progress (pending CI) | yes |
 
 ## Build environment verification (this server)
 

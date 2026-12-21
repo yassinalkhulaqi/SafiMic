@@ -66,7 +66,7 @@ machines: no cloud, no account, no telemetry.
 | FR-P3 | USB mode through adb (same protocol over a forwarded port). |
 | FR-P4 | Reconnect automatically after network glitches. |
 | FR-P5 | Minimal UI: connection state, level meter, mute, server info. |
-| FR-P6 | No internet permission, no accounts, no telemetry. |
+| FR-P6 | No cloud, accounts or telemetry. The only network destination is the paired desktop; `INTERNET` is unavoidable for LAN sockets but no other host is ever contacted. |
 | FR-P7 | Release APK under 10 MB. |
 | FR-P8 | (Last milestone) optional local recording of cleaned audio. |
 

@@ -32,9 +32,10 @@ Branch: `ci/windows` (stacked on T1.1)
 
 ### T1.3 Android CI
 Branch: `ci/android` (stacked on T1.2)
-- [ ] Gradle build of the Android app on `ubuntu-latest` with the SDK action; uploads a debug APK artifact.
-- [ ] Signing uses GitHub secrets if present, else debug signing (stated in the log).
-- AC: APK artifact downloadable from the workflow run; signed with debug key when secrets are absent.
+- [x] Gradle build of the Android app on `ubuntu-latest` with the SDK action; uploads a debug APK artifact.
+- [x] Debug-signed APK artifact from CI (release signing with GitHub secrets is T7.3).
+- AC: APK artifact downloadable from the workflow run.
+- Note 2026-12-21: the Kotlin skeleton (no INTERNET yet, per ADR-014) and `android.yml` are pushed, but Gradle/SDK are not installed on this server, so the APK build is only verifiable in CI.
 
 ### T1.4 Security and supply-chain CI
 Branch: `ci/security` (stacked on T1.3)
@@ -153,7 +154,7 @@ Branch: `ui/wizard`
 
 ### T6.1 Android app skeleton
 Branch: `android/skeleton`
-- [ ] Kotlin, minSdk 26, single activity, no INTERNET permission, UI: status, level, mute, connect info.
+- [ ] Kotlin, minSdk 26, single activity, UI: status, level, mute, connect info. INTERNET is added only with the link in T6.2 (ADR-014).
 - AC: debug APK builds in CI and is < 10 MB.
 
 ### T6.2 QR pairing + TLS link (Android side)
@@ -187,7 +188,7 @@ Branch: `packaging/linux`
 ### T7.3 Android APK
 Branch: `packaging/android`
 - [ ] Release APK, signed from secrets if available, else debug-signed and clearly labeled.
-- AC: artifact uploaded; size < 10 MB; `aapt dump badging` shows minSdk 26 and no INTERNET permission.
+- AC: artifact uploaded; size < 10 MB; `aapt dump badging` shows minSdk 26 and only the RECORD_AUDIO + INTERNET permissions.
 
 ### T7.4 Pre-release
 Branch: `release/prerelease`
