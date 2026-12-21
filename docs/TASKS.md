@@ -48,10 +48,11 @@ Branch: `ci/security` (stacked on T1.3)
 
 ### T2.1 Workspace skeleton + core frame types
 Branch: `core/skeleton`
-- [ ] Cargo workspace with `safimic-core`, `safimic-cli` (audio/net/desktop stubs later).
-- [ ] `AudioFrame` (48 kHz mono f32), `Stage` trait (`process`, `reset`, `set_enabled`), `ChainConfig` serde types, presets.
-- [ ] Unit tests: frame invariants, chain order, bypass equals dry signal bit-exactly in bypass mode.
+- [x] Cargo workspace with `safimic-core`, `safimic-cli` (audio/net/desktop stubs later).
+- [x] `AudioFrame` (48 kHz mono f32), `Stage` trait (`process`, `reset`, `set_enabled`), `ChainConfig` serde types, presets.
+- [x] Unit tests: frame invariants, chain order, bypass equals dry signal bit-exactly in bypass mode.
 - AC: `cargo test -p safimic-core` passes; no `unsafe`; clippy clean.
+- Verified 2026-12-21: 16 tests pass, `cargo clippy -D warnings` clean, no `unsafe` in the crate.
 
 ### T2.2 WAV processing CLI
 Branch: `core/wav-cli`

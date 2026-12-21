@@ -3,9 +3,21 @@
 //! This crate performs no I/O, allocates nothing inside the audio processing path, and has no
 //! platform dependencies, so it compiles and tests everywhere (including CI).
 
+pub mod chain;
+pub mod config;
 pub mod frame;
+pub mod stage;
+pub mod stages;
 
+pub use chain::{DspChain, STAGE_ORDER};
+pub use config::{
+    AgcConfig, ChainConfig, CompressorConfig, ConfigError, DeesserConfig, DenoiseConfig,
+    DenoiseEngine, DereverbConfig, EqConfig, EqPreset, GateConfig, HighpassConfig, LimiterConfig,
+    Preset,
+};
 pub use frame::AudioFrame;
+pub use stage::Stage;
+pub use stages::Gain;
 
 /// Internal sample rate, in hertz. All DSP runs at this rate.
 pub const SAMPLE_RATE: u32 = 48_000;
