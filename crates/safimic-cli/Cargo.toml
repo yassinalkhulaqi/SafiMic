@@ -1,0 +1,11 @@
+[package]
+name = "safimic-cli"
+description = "SafiMic command-line engine: WAV in, clean WAV out, benchmark and soak"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+safimic-core.workspace = true

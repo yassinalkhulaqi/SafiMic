@@ -19,9 +19,10 @@ Branch: `docs/phase0-foundation`
 
 ### T1.1 Rust CI (Linux)
 Branch: `ci/rust-linux`
-- [ ] GitHub Actions workflow: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `cargo build --release`.
-- [ ] Caches cargo registry + target dir keyed by `Cargo.lock`.
+- [x] GitHub Actions workflow: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `cargo build --release`.
+- [x] Caches cargo registry + target dir keyed by `Cargo.lock`.
 - AC: workflow is green on a push containing the workspace skeleton; logs show all four jobs.
+- Note 2026-12-21: all four commands pass locally on this server; the CI verdict itself cannot be observed here (`gh` token invalid), so it is `[~]` until the user sees the workflow run.
 
 ### T1.2 Rust CI (Windows)
 Branch: `ci/windows` (stacked on T1.1)
