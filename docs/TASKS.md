@@ -80,10 +80,12 @@ Branch: `core/deepfilternet`
 
 ### T2.5 Full DSP chain
 Branch: `core/dsp-chain`
-- [ ] HPF, gate+VAD, EQ presets, de-esser, compressor, AGC, limiter, optional de-reverb.
-- [ ] Strength 0-100 mapping; preset table; per-stage bypass.
-- [ ] Tests per stage: impulse/frequency response sanity, no NaN/Inf on extreme input (silence, full-scale, DC), gain-staging test (limiter never exceeds -1 dBTP on 0 dBFS input).
+- [x] HPF (earlier), gate+VAD-level gate, EQ presets, de-esser, compressor, AGC, limiter.
+- [ ] Optional de-reverb (only if it measurably helps).
+- [x] Strength 0-100 mapping; preset table; per-stage bypass.
+- [x] Tests per stage: impulse/frequency response sanity, no NaN/Inf on extreme input (silence, full-scale, DC), gain-staging test (limiter never exceeds -1 dBTP on 0 dBFS input).
 - AC: all stage tests pass; full chain is stable on 60 s of speech.
+- Progress 2026-12-21: 6 of 7 stages done, 54 core tests pass. De-esser crossover bug found by its own test (phase-mismatched `s - high` split could *add* energy; fixed with a matched low-pass). De-reverb still open - the mission allows dropping it if it does not measurably help, which must be measured before deciding.
 
 ### T2.6 Benchmark harness + quality report
 Branch: `core/bench`

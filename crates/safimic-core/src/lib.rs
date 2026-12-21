@@ -20,7 +20,7 @@ pub use config::{
 pub use denoise::{Denoiser, RnnNoise};
 pub use frame::AudioFrame;
 pub use stage::Stage;
-pub use stages::{Denoise, Gain, Highpass};
+pub use stages::{Agc, Compressor, Deesser, Denoise, Eq, Gain, Gate, Highpass, Limiter};
 
 /// Internal sample rate, in hertz. All DSP runs at this rate.
 pub const SAMPLE_RATE: u32 = 48_000;

@@ -21,6 +21,12 @@ yet (the user merges).
 | 7 | `core/wav-cli` | T2.2 WAV CLI | done (verified locally) | yes |
 | 8 | `core/rnnoise` | T2.3 RNNoise | done (verified locally) | yes |
 | 9 | `core/deepfilternet` | T2.4 DeepFilterNet3 | done (verified locally) | yes |
+| 10 | `core/dsp-chain` | T2.5 Full DSP chain | in progress (6/7 stages) | yes |
+
+## Next
+
+T2.5 remaining: de-reverb (measure first; drop if it does not help). Then T2.6 benchmark
+harness, T2.7 latency, T2.8 soak, then the Linux real-time engine.
 
 ## Build environment verification (this server)
 

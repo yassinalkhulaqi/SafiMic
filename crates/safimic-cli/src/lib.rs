@@ -9,8 +9,8 @@ use rubato::{
     SincInterpolationParameters,
 };
 use safimic_core::{
-    AudioFrame, ChainConfig, DenoiseConfig, DenoiseEngine, Denoiser, DspChain, RnnNoise, BLOCK_SIZE,
-    SAMPLE_RATE,
+    AudioFrame, ChainConfig, DenoiseConfig, DenoiseEngine, Denoiser, DspChain, RnnNoise,
+    BLOCK_SIZE, SAMPLE_RATE,
 };
 use safimic_dfn::DeepFilterNet;
 

@@ -43,6 +43,8 @@ impl DspChain {
         config: &ChainConfig,
         mut make_denoiser: impl FnMut(&DenoiseConfig) -> Box<dyn Denoiser>,
     ) -> Self {
+        use crate::stages::{Agc, Compressor, Deesser, Eq, Gate, Limiter};
+
         let mut stages: Vec<Box<dyn Stage>> = Vec::new();
         stages.push(Box::new(crate::stages::Highpass::new(
             config.highpass.cutoff_hz,
@@ -52,9 +54,21 @@ impl DspChain {
                 &config.denoise,
             ))));
         }
+        stages.push(Box::new(Gate::new(&config.gate)));
+        stages.push(Box::new(Eq::new(&config.eq)));
+        stages.push(Box::new(Deesser::new(&config.deesser)));
+        stages.push(Box::new(Compressor::new(&config.compressor)));
+        stages.push(Box::new(Agc::new(&config.agc)));
+        stages.push(Box::new(Limiter::new(&config.limiter)));
         let mut chain = Self::new(stages);
         chain.set_enabled("highpass", config.highpass.enabled);
         chain.set_enabled("denoise", config.denoise.enabled);
+        chain.set_enabled("gate", config.gate.enabled);
+        chain.set_enabled("eq", config.eq.enabled);
+        chain.set_enabled("deesser", config.deesser.enabled);
+        chain.set_enabled("compressor", config.compressor.enabled);
+        chain.set_enabled("agc", config.agc.enabled);
+        chain.set_enabled("limiter", config.limiter.enabled);
         chain
     }
 

@@ -125,11 +125,18 @@ fn stage_override_can_disable_highpass() {
 
     let mut config = ChainConfig::from_preset(Preset::Meeting);
     config.denoise.enabled = false;
+    config.gate.enabled = false;
+    config.eq.enabled = false;
+    config.deesser.enabled = false;
+    config.compressor.enabled = false;
+    config.agc.enabled = false;
+    config.limiter.enabled = false;
+
     process_file(
         &input,
         &output,
         &ProcessOptions {
-            config,
+            config: config.clone(),
             stage_overrides: vec![("highpass".to_string(), false)],
             ..ProcessOptions::default()
         },
@@ -137,6 +144,18 @@ fn stage_override_can_disable_highpass() {
     .unwrap();
     let (_, out) = read_float_wav(&output);
     assert!((out[out.len() - 1] - 0.5).abs() < 1e-3, "DC should survive");
+
+    process_file(
+        &input,
+        &output,
+        &ProcessOptions {
+            config,
+            ..ProcessOptions::default()
+        },
+    )
+    .unwrap();
+    let (_, out) = read_float_wav(&output);
+    assert!(out[out.len() - 1].abs() < 0.01, "DC should be removed");
 }
 
 #[test]
