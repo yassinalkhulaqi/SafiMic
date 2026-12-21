@@ -39,9 +39,10 @@ Branch: `ci/android` (stacked on T1.2)
 
 ### T1.4 Security and supply-chain CI
 Branch: `ci/security` (stacked on T1.3)
-- [ ] `cargo audit`, `cargo deny check`, `gitleaks` jobs; fail on high severity.
-- [ ] Dependabot config for cargo, gradle and github-actions.
+- [x] `cargo audit`, `cargo deny check`, `gitleaks` jobs; fail on high severity.
+- [x] Dependabot config for cargo, gradle and github-actions.
 - AC: a deliberately vulnerable temp branch (not pushed) fails `cargo audit`; mainline is green.
+- Note 2026-12-21: `cargo audit` passes locally (1670 advisories loaded, no findings in the 2-crate graph); `cargo-deny` and `gitleaks` are not installed on this server, so their verdict is CI-only. `deny.toml` allow-lists the licenses of every planned dependency.
 
 ## Phase 2 - Core engine CLI
 
