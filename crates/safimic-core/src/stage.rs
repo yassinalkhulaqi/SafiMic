@@ -6,7 +6,10 @@ use crate::AudioFrame;
 ///
 /// Stages are owned by a chain and processed in a fixed order. `process` is called from the
 /// real-time worker thread: implementations must not allocate, lock, log or block.
-pub trait Stage: Send {
+///
+/// The trait is deliberately not `Send`: the chain is constructed inside the audio worker
+/// thread and never crosses threads (the inference runtimes of some denoisers are `Rc`-based).
+pub trait Stage {
     /// Stable short name, used in logs, presets and tests.
     fn name(&self) -> &'static str;
 

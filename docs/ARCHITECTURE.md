@@ -106,12 +106,16 @@ flowchart LR
 |---|---|---|
 | Capture buffer | 10 ms | 20 ms (Opus frame) |
 | Network + jitter buffer | — | 40-60 ms (3 frames adaptive) |
-| Denoise (DFN3) | ~10-20 ms | ~10-20 ms |
+| Denoise (DFN3) | 30 ms (measured 1440 samples) | 30 ms |
 | Rest of chain | < 5 ms | < 5 ms |
 | Playback buffer | 10 ms | 10 ms |
 | **Total target** | **≤ 40 ms** | **≤ 120 ms** |
 
-Real numbers are measured and reported; the budget is a design constraint, not a claim.
+Measured fact (2026-12-21): DeepFilterNet3 alone adds 1440 samples (30 ms) of algorithmic
+latency (STFT delay 480 + 2 frames of lookahead). With 10 ms capture and playback buffers the
+local path is ~50 ms, so meeting the 40 ms target needs ≤ 5 ms device buffers, RNNoise
+(1 frame, ~10 ms), or the DeepFilterNet3 low-latency model. The real numbers are measured and
+reported; the budget is a design constraint, not a claim. Real numbers: `docs/BENCHMARKS.md`.
 
 ## 6. Phone link protocol
 

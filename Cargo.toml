@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/safimic-core", "crates/safimic-cli"]
+members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn"]
+exclude = ["vendor/deepfilternet"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +12,7 @@ rust-version = "1.87"
 
 [workspace.dependencies]
 safimic-core = { path = "crates/safimic-core" }
+safimic-dfn = { path = "crates/safimic-dfn" }
 
 [profile.release]
 lto = "thin"

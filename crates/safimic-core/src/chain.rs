@@ -1,6 +1,6 @@
 //! Ordered DSP chain.
 
-use crate::{AudioFrame, ChainConfig, Stage};
+use crate::{AudioFrame, ChainConfig, DenoiseConfig, Denoiser, Stage};
 
 /// Canonical order of the processing stages, matching `ARCHITECTURE.md`.
 pub const STAGE_ORDER: [&str; 9] = [
@@ -27,18 +27,29 @@ impl DspChain {
         Self { stages }
     }
 
-    /// Builds the chain described by a configuration.
+    /// Builds the chain described by a configuration, using RNNoise for denoising.
     ///
     /// Every implemented stage is inserted in canonical order and then enabled or bypassed
     /// according to the configuration, so the UI can toggle stages without rebuilding.
     pub fn from_config(config: &ChainConfig) -> Self {
+        Self::from_config_with_denoiser(config, |_| Box::new(crate::denoise::RnnNoise::new()))
+    }
+
+    /// Builds the chain described by a configuration, with a caller-provided denoiser factory.
+    ///
+    /// This keeps `safimic-core` free of heavy engines: the CLI/desktop can plug in
+    /// DeepFilterNet while tests use RNNoise.
+    pub fn from_config_with_denoiser(
+        config: &ChainConfig,
+        mut make_denoiser: impl FnMut(&DenoiseConfig) -> Box<dyn Denoiser>,
+    ) -> Self {
         let mut stages: Vec<Box<dyn Stage>> = Vec::new();
         stages.push(Box::new(crate::stages::Highpass::new(
             config.highpass.cutoff_hz,
         )));
         if config.denoise.enabled {
-            stages.push(Box::new(crate::stages::Denoise::new(Box::new(
-                crate::denoise::RnnNoise::new(),
+            stages.push(Box::new(crate::stages::Denoise::new(make_denoiser(
+                &config.denoise,
             ))));
         }
         let mut chain = Self::new(stages);
