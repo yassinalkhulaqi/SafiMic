@@ -101,3 +101,14 @@ Context: No cloud, no accounts. The desktop must be reachable from the phone.
 Decision: Bind the TLS server to the LAN interface only while the phone source is enabled;
 advertise host+port in the QR. USB mode uses adb port forwarding.
 Consequences: Corporate firewalls may block it; the UI shows a clear error and the USB alternative.
+
+## ADR-014 - Android requests INTERNET, but only talks to the paired desktop
+2026-12-21 - Accepted
+Context: The mission says "no cloud, no accounts, no telemetry", and any TCP socket on Android
+(including to a LAN address) requires `android.permission.INTERNET`. A Wi-Fi phone source is
+mandatory, so a permission-free app is impossible.
+Decision: Request `INTERNET` (plus `RECORD_AUDIO`), but the app only connects to the address
+embedded in the pairing QR, has no analytics or ad SDKs, and disables cleartext traffic. The
+skeleton milestone (T6.1) ships without INTERNET; the link milestone (T6.2) adds it.
+Consequences: Privacy is enforced by code review + a network-monitor test, not by the permission
+model. `docs/REQUIREMENTS.md` FR-P6 and the threat model were corrected accordingly.
