@@ -56,10 +56,11 @@ Branch: `core/skeleton`
 
 ### T2.2 WAV processing CLI
 Branch: `core/wav-cli`
-- [ ] `safimic-cli process in.wav out.wav --preset meeting --stage denoise=on,...`.
-- [ ] hound-based WAV read/write, mono downmix, sample-rate conversion to 48 kHz, float PCM out.
-- [ ] Integration test on a generated sine + noise fixture; output length equals input (± resampler tail, documented).
+- [x] `safimic-cli process in.wav out.wav --preset meeting --stage denoise=on,...`.
+- [x] hound-based WAV read/write, mono downmix, sample-rate conversion to 48 kHz, float PCM out.
+- [x] Integration test on a generated sine + noise fixture; output length equals input (± resampler tail, documented).
 - AC: byte-level round-trip of an untouched WAV under `--bypass`; tests pass.
+- Verified 2026-12-21: 7 integration tests (bypass bit-exact at 48 kHz, 44.1k→48k length, DC removal, stage override, unknown stage, missing file, CLI --help) plus a manual 44.1 kHz run. Resampled output may differ from the ideal length by the resampler's filter delay (tens of samples), documented in the code.
 
 ### T2.3 RNNoise denoiser (fallback engine)
 Branch: `core/rnnoise`

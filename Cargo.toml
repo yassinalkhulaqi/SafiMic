@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/yassinalkhulaqi/SafiMic"
-rust-version = "1.85"
+rust-version = "1.87"
 
 [workspace.dependencies]
 safimic-core = { path = "crates/safimic-core" }

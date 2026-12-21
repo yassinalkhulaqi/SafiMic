@@ -5,6 +5,7 @@
 
 pub mod chain;
 pub mod config;
+pub mod dsp;
 pub mod frame;
 pub mod stage;
 pub mod stages;
@@ -17,7 +18,7 @@ pub use config::{
 };
 pub use frame::AudioFrame;
 pub use stage::Stage;
-pub use stages::Gain;
+pub use stages::{Gain, Highpass};
 
 /// Internal sample rate, in hertz. All DSP runs at this rate.
 pub const SAMPLE_RATE: u32 = 48_000;
