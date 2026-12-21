@@ -1,0 +1,39 @@
+# SafiMic Status
+
+Updated: 2026-12-21
+
+## Current state
+
+Phase 0 (foundation docs) is complete on `docs/phase0-foundation`. Nothing is merged yet
+(the user merges). Next task: T1.1 (Rust CI on Linux).
+
+## Branch order (stacked)
+
+| # | Branch | Task | State | Pushed |
+|---|---|---|---|---|
+| 1 | `docs/phase0-foundation` | T0.1 documentation | done | yes |
+
+## Build environment verification (this server)
+
+| Item | Result |
+|---|---|
+| OS | Ubuntu 24.04, x64, 2 cores, 3.8 GiB RAM, ~8.9 GiB free disk |
+| Rust | 1.100.1 with clippy, rustfmt, cargo-audit, cargo-tauri |
+| Node/npm | v22.23.4 / 10.9.9 |
+| Java | OpenJDK 17 |
+| git | SSH access to `origin` works (push/read) |
+| gh CLI | installed, but the token is invalid - PRs cannot be created from here |
+| crates.io | reachable (cargo fetch works) |
+| webkit2gtk-4.1 | present (Tauri builds here) |
+| ALSA headers | present (cpal builds here) |
+| PipeWire / pactl | **missing** - real virtual-mic tests are manual |
+| adb, Gradle, Android SDK | **missing** - Android builds run in CI; local APK tests are manual |
+| cmake | missing (not needed with the chosen dependency set) |
+| Microphone / speakers / display | absent - everything audible is a manual test |
+
+Consequence: all hardware-dependent verification is tracked in `MANUAL_TESTS.md`; CI covers
+Linux, Windows and Android builds.
+
+## Open blockers
+
+- `gh` token invalid: cannot open PRs. Branches are pushed; the user merges.
