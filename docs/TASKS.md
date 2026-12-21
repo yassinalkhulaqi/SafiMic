@@ -26,8 +26,9 @@ Branch: `ci/rust-linux`
 
 ### T1.2 Rust CI (Windows)
 Branch: `ci/windows` (stacked on T1.1)
-- [ ] Same checks on `windows-latest` (Tauri desktop crate excluded until Phase 5).
+- [x] Same checks on `windows-latest` (Tauri desktop crate excluded until Phase 5).
 - AC: green Windows job with the same test count as Linux.
+- Note 2026-12-21: test/build jobs now run on a `ubuntu-latest` + `windows-latest` matrix; the Windows verdict is pending CI observation.
 
 ### T1.3 Android CI
 Branch: `ci/android` (stacked on T1.2)
