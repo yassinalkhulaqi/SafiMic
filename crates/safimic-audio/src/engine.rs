@@ -165,6 +165,56 @@ impl AudioEngine {
         let stats = Arc::new(EngineStats::default());
         let stop = Arc::new(AtomicBool::new(false));
 
+        // Build the processor first (loading the DeepFilterNet model takes a moment)
+        // and start the device only once it is ready, so no block is lost at startup.
+        let (ready_tx, ready_rx) = mpsc::channel();
+        let stop_flag = stop.clone();
+        let worker_stats = stats.clone();
+        let block_frames = config.block_frames;
+        let worker = std::thread::Builder::new()
+            .name("safimic-dsp".into())
+            .spawn(move || {
+                let mut processor = factory();
+                let _ = ready_tx.send(());
+                let mut block = vec![0.0f32; block_frames];
+                while !stop_flag.load(Ordering::Relaxed) {
+                    let mut filled = 0;
+                    while filled < block_frames {
+                        match capture_cons.try_pop() {
+                            Some(sample) => {
+                                block[filled] = sample;
+                                filled += 1;
+                            }
+                            None => {
+                                if stop_flag.load(Ordering::Relaxed) {
+                                    return;
+                                }
+                                std::thread::sleep(Duration::from_millis(1));
+                            }
+                        }
+                    }
+                    processor.process(&mut block);
+                    // Drop the whole block rather than half of it: a partial push
+                    // would slip the playback stream mid-frame.
+                    if playback_prod.vacant_len() >= block_frames {
+                        for &sample in &block {
+                            let _ = playback_prod.try_push(sample);
+                        }
+                    } else {
+                        worker_stats
+                            .playback_overflows
+                            .fetch_add(block_frames as u64, Ordering::Relaxed);
+                    }
+                    worker_stats
+                        .processed_blocks
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+            })
+            .map_err(|e| Error::Device(format!("cannot spawn the DSP worker: {e}")))?;
+        if ready_rx.recv().is_err() {
+            return Err(Error::Device("the DSP worker died at startup".into()));
+        }
+
         // The cpal streams are !Send on some platforms, so they are opened and
         // dropped on a dedicated owner thread.
         let (started_tx, started_rx) = mpsc::channel();
@@ -204,45 +254,6 @@ impl AudioEngine {
                 return Err(Error::Device("the audio owner thread died".into()));
             }
         };
-
-        let stop_flag = stop.clone();
-        let worker_stats = stats.clone();
-        let block_frames = config.block_frames;
-        let worker = std::thread::Builder::new()
-            .name("safimic-dsp".into())
-            .spawn(move || {
-                let mut processor = factory();
-                let mut block = vec![0.0f32; block_frames];
-                while !stop_flag.load(Ordering::Relaxed) {
-                    let mut filled = 0;
-                    while filled < block_frames {
-                        match capture_cons.try_pop() {
-                            Some(sample) => {
-                                block[filled] = sample;
-                                filled += 1;
-                            }
-                            None => {
-                                if stop_flag.load(Ordering::Relaxed) {
-                                    return;
-                                }
-                                std::thread::sleep(Duration::from_millis(1));
-                            }
-                        }
-                    }
-                    processor.process(&mut block);
-                    for &sample in &block {
-                        if playback_prod.try_push(sample).is_err() {
-                            worker_stats
-                                .playback_overflows
-                                .fetch_add(1, Ordering::Relaxed);
-                        }
-                    }
-                    worker_stats
-                        .processed_blocks
-                        .fetch_add(1, Ordering::Relaxed);
-                }
-            })
-            .map_err(|e| Error::Device(format!("cannot spawn the DSP worker: {e}")))?;
 
         Ok(Self {
             stop,

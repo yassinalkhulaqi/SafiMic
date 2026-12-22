@@ -110,3 +110,14 @@ Expected: the remote side hears the cleaned voice; `pactl list short sinks` show
 4. Press Ctrl+C. Expected: `SafiMic_Microphone` and the sink disappear.
 5. `kill -9` the process, then start it again. Expected: the stale modules are unloaded at
    the next start (state file `/tmp/safimic-virtmic-modules`).
+
+## MT-13 - Live path with a real microphone and speakers
+
+Setup: laptop with a built-in mic and headphones (no echo cancellation yet, ADR-012).
+
+1. `safimic-cli devices` to list the device names.
+2. `safimic-cli listen --input "<mic>" --output "<headphones>" --preset meeting`.
+3. Speak for 5 minutes, watch the per-second counters.
+Expected: no capture overflows and no playback underruns after the first 2-3 blocks (warm-up);
+the voice is clean and there is no audible echo or crackle; Ctrl+C exits cleanly.
+4. Repeat with `--engine rnn-noise`. Expected: lighter CPU, a bit more residual noise.
