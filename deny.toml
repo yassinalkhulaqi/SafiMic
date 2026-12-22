@@ -5,7 +5,11 @@ db-urls = ["https://github.com/rustsec/advisory-db"]
 vulnerability = "deny"
 unmaintained = "warn"
 yanked = "deny"
-ignore = []
+ignore = [
+    # tract-nnef NNEF parser overflow; SafiMic only loads its own pinned ONNX
+    # model, so NNEF is unreachable (see .cargo/audit.toml).
+    "RUSTSEC-2026-0217",
+]
 
 [licenses]
 version = 2

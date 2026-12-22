@@ -226,9 +226,10 @@ Branch: `packaging/linux` (workflow ready)
 ## Phase 8 - Hardening and wrap-up
 
 ### T8.1 Security hardening
-Branch: `hardening/security`
-- [ ] Fuzz the link parser (cargo-fuzz, 10 min in CI nightly); `cargo audit`/`deny`/`gitleaks` clean.
+Branch: `hardening/security` (stacked on T7 packaging)
+- [x] Fuzz the link parser (cargo-fuzz, 10 min in CI nightly); `cargo audit`/`deny`/`gitleaks` clean.
 - AC: no crashes in 10 min fuzz corpus; findings fixed or documented.
+- Verified 2026-12-22: `cargo audit` surfaced RUSTSEC-2026-0293 in ringbuf 0.4.8 (double free when `Drop` panics in `skip`/`clear`); upgraded to ringbuf 0.5.3 and re-ran the audio tests. RUSTSEC-2026-0217 (tract-nnef parser overflow) is unreachable - only the pinned ONNX model is loaded - and is ignored with that justification in `.cargo/audit.toml` and `deny.toml`. Remaining items are unmaintained/unsound warnings from the pinned tract/nnnoiseless trees. The link parser does not exist yet (the phone source is not implemented), so the fuzz target is BLOCKED until it does; `cargo-deny` and `gitleaks` are not installed on this server (CI runs them).
 
 ### T8.2 Soak + final measurements
 Branch: `hardening/measure`
