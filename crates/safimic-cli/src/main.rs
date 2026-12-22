@@ -84,6 +84,8 @@ enum Command {
     },
     /// List the input and output audio devices.
     Devices,
+    /// Detect a virtual audio driver and print the setup steps.
+    VirtualDevice,
     /// Run the live path: capture, clean and play back (to the virtual mic).
     Listen {
         /// Input device name (default: system default input).
@@ -374,6 +376,47 @@ fn main() -> Result<()> {
             }
             for device in devices {
                 println!("{device}");
+            }
+        }
+        Command::VirtualDevice => {
+            let (inputs, outputs) = list_devices().iter().fold(
+                (Vec::new(), Vec::new()),
+                |(mut inputs, mut outputs), line| {
+                    if let Some(name) = line.strip_prefix("input:  ") {
+                        inputs.push(name.to_string());
+                    } else if let Some(name) = line.strip_prefix("output: ") {
+                        outputs.push(name.to_string());
+                    }
+                    (inputs, outputs)
+                },
+            );
+            match safimic_audio::virtual_device::find_playback(&outputs) {
+                Some(device) => {
+                    println!(
+                        "virtual playback device: {} ({})",
+                        device.name,
+                        device.kind.label()
+                    );
+                    match safimic_audio::virtual_device::find_recording(&inputs) {
+                        Some(recording) => println!(
+                            "applications should record from: {} ({})",
+                            recording.name,
+                            recording.kind.label()
+                        ),
+                        None => println!(
+                            "no matching recording endpoint found.\n{}",
+                            device.kind.setup_hint()
+                        ),
+                    }
+                }
+                None => {
+                    let kind = safimic_audio::virtual_device::DriverKind::VirtualAudioDriver;
+                    println!("no virtual audio driver detected.");
+                    println!("{}", kind.setup_hint());
+                    println!(
+                        "On Linux, SafiMic creates the virtual microphone itself (--virtual-mic)."
+                    );
+                }
             }
         }
         Command::Listen {

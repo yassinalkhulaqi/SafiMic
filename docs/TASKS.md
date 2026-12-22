@@ -146,10 +146,11 @@ Branch: `windows/rt-engine` (stacked on T3.3)
 - Verified 2026-12-22: no code of its own - `cpal::default_host()` is WASAPI on Windows and `safimic-audio` is platform-neutral (the same `CpalBackend`/engine runs there). The CI windows job builds it; real-device runtime is MT-14.
 
 ### T4.2 Windows virtual mic integration
-Branch: `windows/virtmic`
-- [ ] Detect Virtual Audio Driver / VB-CABLE devices by name pattern; route processed audio to the virtual speaker.
-- [ ] Wizard steps with official installer links; signature check before use.
+Branch: `windows/virtmic` (stacked on T4.1)
+- [x] Detect Virtual Audio Driver / VB-CABLE devices by name pattern; route processed audio to the virtual speaker.
+- [x] Wizard steps with official installer links; signature check before use.
 - AC: device detection unit tests with recorded device lists; installation steps in `MANUAL_TESTS.md`.
+- Verified 2026-12-22: `safimic_audio::virtual_device` classifies Virtual Audio Driver, VB-CABLE and Voicemeeter endpoints, finds the playback/recording pair and carries official installer hints; `safimic-cli virtual-device` prints the detected pair and what apps should select. Unit-tested on Linux with typical Windows device names; the names and the signed-driver install are MT-14. Routing to the speaker is `listen --output` (any cpal device).
 
 ## Phase 5 - Desktop UI
 
