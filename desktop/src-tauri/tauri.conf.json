@@ -25,8 +25,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
-    "category": "Audio",
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "category": "Music",
     "shortDescription": "Clean microphone for any app",
     "longDescription": "Makes a cheap microphone sound clear and exposes it to Discord, Zoom, OBS and browsers as a virtual microphone.",
     "icon": [
@@ -35,6 +38,13 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "pulseaudio-utils"
+        ]
+      }
+    }
   }
 }
