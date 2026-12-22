@@ -37,6 +37,18 @@ const I18N = {
     "vmic.ok": "Ready",
     "vmic.check": "Check setup",
     "vmic.created": "Created",
+    "wizard.devicesTitle": "Choose your audio devices",
+    "wizard.devicesBody": "Pick the microphone you speak into and where SafiMic should send the cleaned audio.",
+    "wizard.vmicTitle": "Virtual microphone",
+    "wizard.vmicBody": "Apps like Discord, Zoom and OBS will record from the SafiMic virtual microphone.",
+    "wizard.vmicLinux": "SafiMic creates it automatically with PipeWire when you turn the app on.",
+    "wizard.vmicWindows": "Install a signed virtual audio driver, then restart SafiMic. SafiMic never bundles it.",
+    "wizard.testTitle": "Test it",
+    "wizard.testBody": "Speak - the input meter should move, and the output meter only when SafiMic is on.",
+    "wizard.skip": "Skip",
+    "wizard.back": "Back",
+    "wizard.next": "Next",
+    "wizard.finish": "Finish",
     "lang": "العربية",
   },
   ar: {
@@ -72,7 +84,21 @@ const I18N = {
     "vmic.ok": "جاهز",
     "vmic.check": "تحقق من الإعداد",
     "vmic.created": "تم الإنشاء",
+    "wizard.devicesTitle": "اختر أجهزة الصوت",
+    "wizard.devicesBody": "اختر الميكروفون الذي تتحدث فيه والمكان الذي يُرسل إليه الصوت المنقى.",
+    "wizard.vmicTitle": "الميكروفون الافتراضي",
+    "wizard.vmicBody": "ستسجل تطبيقات مثل ديسكورد وZoom وOBS من ميكروفون SafiMic الافتراضي.",
+    "wizard.vmicLinux": "ينشئه SafiMic تلقائيًا عبر PipeWire عند التشغيل.",
+    "wizard.vmicWindows": "ثبّت برنامج تشغيل صوتي افتراضي موقّعًا ثم أعد تشغيل SafiMic. لا يضمّنه SafiMic أبدًا.",
+    "wizard.testTitle": "جرّبه",
+    "wizard.testBody": "تحدّث - يجب أن يتحرك مؤشر الإدخال، ومؤشر الإخراج فقط عندما يكون SafiMic قيد التشغيل.",
+    "wizard.skip": "تخطٍ",
+    "wizard.back": "رجوع",
+    "wizard.next": "التالي",
+    "wizard.finish": "إنهاء",
     lang: "English",
+    themeToggle: "تبديل المظهر",
+    langToggle: "تبديل اللغة",
   },
 };
 
@@ -97,6 +123,7 @@ const state = {
   lang: "en",
   theme: "dark",
   busy: false,
+  wizardStep: 0,
 };
 
 function t(key) {
@@ -108,6 +135,9 @@ function applyLanguage() {
   document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
   });
   document.getElementById("lang-toggle").textContent = t("lang");
   document.getElementById("power-label").textContent = state.running ? t("on") : t("off");
@@ -143,6 +173,8 @@ function fillSelect(select, values, selected) {
 function renderDevices() {
   fillSelect(document.getElementById("input-device"), state.devices.inputs, state.settings.input_device);
   fillSelect(document.getElementById("output-device"), state.devices.outputs, state.settings.output_device);
+  fillSelect(document.getElementById("wizard-input"), state.devices.inputs, state.settings.input_device);
+  fillSelect(document.getElementById("wizard-output"), state.devices.outputs, state.settings.output_device);
 }
 
 function renderPresets() {
@@ -211,6 +243,8 @@ async function poll() {
       const status = await invoke("engine_status");
       meter(document.getElementById("in-meter"), status.in_peak);
       meter(document.getElementById("out-meter"), status.out_peak);
+      meter(document.getElementById("wizard-in-meter"), status.in_peak);
+      meter(document.getElementById("wizard-out-meter"), status.out_peak);
       state.running = status.running;
       state.mode = status.mode;
       renderPower();
@@ -300,6 +334,46 @@ async function onDeviceChange() {
   await restartIfRunning();
 }
 
+function openWizard() {
+  state.wizardStep = 0;
+  showWizardStep();
+  document.getElementById("wizard").showModal();
+}
+
+function showWizardStep() {
+  document.querySelectorAll(".wizard-step").forEach((step) => {
+    step.hidden = Number(step.dataset.step) !== state.wizardStep;
+  });
+  document.querySelectorAll(".wizard-dots .dot").forEach((dot, index) => {
+    dot.classList.toggle("active", index === state.wizardStep);
+  });
+  document.getElementById("wizard-back").disabled = state.wizardStep === 0;
+  document.getElementById("wizard-next").textContent =
+    state.wizardStep === 2 ? t("wizard.finish") : t("wizard.next");
+  const body = document.getElementById("wizard-vmic-body");
+  const hint = document.getElementById("wizard-vmic-hint");
+  if (state.wizardStep === 1) {
+    body.textContent = t("wizard.vmicBody");
+    const isWindows = (state.vmic && state.vmic.platform === "windows") || /windows/i.test(navigator.userAgent);
+    hint.textContent = isWindows ? t("wizard.vmicWindows") : t("wizard.vmicLinux");
+    if (state.vmic && state.vmic.detail) hint.textContent += `\n${state.vmic.detail}`;
+  }
+  if (state.wizardStep === 2 && !state.running) {
+    togglePower();
+  }
+}
+
+async function wizardNext() {
+  if (state.wizardStep < 2) {
+    state.wizardStep += 1;
+    showWizardStep();
+    return;
+  }
+  state.settings.first_run_done = true;
+  await saveSettings();
+  document.getElementById("wizard").close();
+}
+
 function registerEvents() {
   document.getElementById("power").addEventListener("click", togglePower);
   document.getElementById("ab").addEventListener("click", toggleAB);
@@ -324,6 +398,17 @@ function registerEvents() {
   document.getElementById("strength").addEventListener("change", (event) => setStrength(event.target.value));
   document.getElementById("input-device").addEventListener("change", onDeviceChange);
   document.getElementById("output-device").addEventListener("change", onDeviceChange);
+  document.getElementById("wizard-open").addEventListener("click", openWizard);
+  document.getElementById("wizard-next").addEventListener("click", wizardNext);
+  document.getElementById("wizard-back").addEventListener("click", () => {
+    if (state.wizardStep > 0) {
+      state.wizardStep -= 1;
+      showWizardStep();
+    }
+  });
+  document.getElementById("wizard-cancel").addEventListener("click", () =>
+    document.getElementById("wizard").close()
+  );
 }
 
 async function init() {
@@ -347,6 +432,7 @@ async function init() {
       window.__TAURI__.event.listen("tray-toggle", () => togglePower());
     }
     poll();
+    if (!state.settings.first_run_done) openWizard();
   } catch (err) {
     setStatus(String(err), "error");
   }

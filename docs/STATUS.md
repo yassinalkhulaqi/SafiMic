@@ -4,12 +4,12 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 5 in progress on `ui/shell` (T5.1+T5.2): the Tauri v2 desktop app (`desktop/`) with one
-main screen - power, microphone/output pickers, strength, meters, before/after A/B, presets,
-per-stage toggles, English and Arabic (RTL), dark and light - plus a tray menu
-(turn on/off, show, quit) and settings persistence. Real screenshots: `docs/screenshots/`.
-The UI was launched and captured on this server; hearing it needs a real desktop. The CI runs
-themselves are still pending user verification. Nothing is merged yet (the user merges).
+Phase 5 complete through `ui/wizard` (T5.3): the Tauri desktop app has one main screen
+(power, devices, strength, meters, before/after, presets, stage toggles, EN/AR with RTL,
+dark/light), a tray menu, persisted settings and a three-step first-run wizard. Screenshots
+came from the running app (`docs/screenshots/`); axe-core reports no serious violations.
+Hearing it needs a real desktop. The CI runs themselves are still pending user verification.
+Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -35,10 +35,11 @@ themselves are still pending user verification. Nothing is merged yet (the user 
 | 18 | `windows/rt-engine` | T4.1 Windows engine | done (no code; CI build) | yes |
 | 19 | `windows/virtmic` | T4.2 Windows virtual mic | done (logic verified locally) | yes |
 | 20 | `ui/shell` | T5.1 shell + T5.2 i18n | done (verified locally) | yes |
+| 21 | `ui/wizard` | T5.3 wizard + a11y | done (verified locally) | yes |
 
 ## Next
 
-T5.3 (wizard + accessibility), then packaging.
+Packaging (T7), then the README and the final report.
 
 ## Build environment verification (this server)
 
