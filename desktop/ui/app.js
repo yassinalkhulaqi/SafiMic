@@ -1,0 +1,355 @@
+// SafiMic desktop UI.
+// Talks to the Rust backend through Tauri commands (window.__TAURI__.core.invoke).
+
+const invoke = window.__TAURI__.core.invoke;
+
+const I18N = {
+  en: {
+    input: "Input",
+    output: "Output",
+    listen: "Before / after",
+    microphone: "Microphone",
+    outputDevice: "Output",
+    strength: "Strength",
+    virtualMic: "Virtual microphone",
+    setup: "Setup",
+    advanced: "Advanced",
+    ready: "Ready",
+    off: "Off",
+    on: "On",
+    starting: "Starting...",
+    running: "Running",
+    stopped: "Stopped",
+    error: "Error",
+    "preset.meeting": "Meeting",
+    "preset.gaming": "Gaming",
+    "preset.podcast": "Podcast",
+    "preset.noisyRoom": "Noisy room",
+    "stage.highpass": "High-pass",
+    "stage.denoise": "Denoise",
+    "stage.dereverb": "De-reverb",
+    "stage.gate": "Gate",
+    "stage.eq": "Equalizer",
+    "stage.deesser": "De-esser",
+    "stage.compressor": "Compressor",
+    "stage.agc": "Auto gain",
+    "stage.limiter": "Limiter",
+    "vmic.ok": "Ready",
+    "vmic.check": "Check setup",
+    "vmic.created": "Created",
+    "lang": "العربية",
+  },
+  ar: {
+    input: "الإدخال",
+    output: "الإخراج",
+    listen: "قبل / بعد",
+    microphone: "الميكروفون",
+    outputDevice: "مخرج الصوت",
+    strength: "قوة التنقية",
+    virtualMic: "الميكروفون الافتراضي",
+    setup: "الإعداد",
+    advanced: "إعدادات متقدمة",
+    ready: "جاهز",
+    off: "متوقف",
+    on: "يعمل",
+    starting: "جارٍ التشغيل...",
+    running: "يعمل",
+    stopped: "متوقف",
+    error: "خطأ",
+    "preset.meeting": "اجتماع",
+    "preset.gaming": "ألعاب",
+    "preset.podcast": "بودكاست",
+    "preset.noisyRoom": "غرفة صاخبة",
+    "stage.highpass": "فلتر الترددات المنخفضة",
+    "stage.denoise": "إزالة الضجيج",
+    "stage.dereverb": "إزالة الصدى",
+    "stage.gate": "بوابة الصوت",
+    "stage.eq": "موازن الصوت",
+    "stage.deesser": "مخفف الصفير",
+    "stage.compressor": "ضاغط الصوت",
+    "stage.agc": "التحكم التلقائي بالصوت",
+    "stage.limiter": "محدد الذروة",
+    "vmic.ok": "جاهز",
+    "vmic.check": "تحقق من الإعداد",
+    "vmic.created": "تم الإنشاء",
+    lang: "English",
+  },
+};
+
+const STAGES = [
+  "highpass",
+  "denoise",
+  "dereverb",
+  "gate",
+  "eq",
+  "deesser",
+  "compressor",
+  "agc",
+  "limiter",
+];
+
+const state = {
+  settings: null,
+  devices: { inputs: [], outputs: [] },
+  vmic: null,
+  running: false,
+  mode: 0,
+  lang: "en",
+  theme: "dark",
+  busy: false,
+};
+
+function t(key) {
+  return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.getElementById("lang-toggle").textContent = t("lang");
+  document.getElementById("power-label").textContent = state.running ? t("on") : t("off");
+  renderPresets();
+  renderStages();
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+}
+
+function setStatus(text, kind = "") {
+  const line = document.getElementById("status-line");
+  line.textContent = text;
+  line.dataset.kind = kind;
+}
+
+function fillSelect(select, values, selected) {
+  select.innerHTML = "";
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = "Default";
+  select.appendChild(none);
+  for (const value of values) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    if (value === selected) option.selected = true;
+    select.appendChild(option);
+  }
+}
+
+function renderDevices() {
+  fillSelect(document.getElementById("input-device"), state.devices.inputs, state.settings.input_device);
+  fillSelect(document.getElementById("output-device"), state.devices.outputs, state.settings.output_device);
+}
+
+function renderPresets() {
+  document.querySelectorAll("#presets .chip").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.preset === state.settings.config.preset);
+  });
+}
+
+function renderStages() {
+  const host = document.getElementById("stages");
+  host.innerHTML = "";
+  for (const name of STAGES) {
+    const entry = state.settings.config[name];
+    if (!entry) continue;
+    const label = document.createElement("label");
+    label.className = "stage";
+    const text = document.createElement("span");
+    text.textContent = t(`stage.${name}`);
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = entry.enabled;
+    input.addEventListener("change", () => setStage(name, input.checked));
+    label.append(text, input);
+    host.appendChild(label);
+  }
+}
+
+function renderPower() {
+  const power = document.getElementById("power");
+  power.setAttribute("aria-pressed", String(state.running));
+  document.getElementById("power-label").textContent = state.running ? t("on") : t("off");
+}
+
+function renderVirtualMic() {
+  const chip = document.getElementById("vmic-status");
+  const name = document.getElementById("vmic-name");
+  if (!state.vmic || !state.vmic.available) {
+    chip.textContent = t("vmic.check");
+    chip.className = "chip status warn";
+    if (state.vmic) name.textContent = state.vmic.name;
+    return;
+  }
+  chip.textContent = state.vmic.created ? t("vmic.created") : t("vmic.ok");
+  chip.className = "chip status ok";
+  name.textContent = state.vmic.name;
+}
+
+async function refreshVirtualMic() {
+  try {
+    state.vmic = await invoke("virtual_mic_info");
+  } catch (err) {
+    state.vmic = { available: false, name: "SafiMic Microphone", detail: String(err) };
+  }
+  renderVirtualMic();
+}
+
+function meter(element, peak) {
+  const db = 20 * Math.log10(Math.max(peak, 1e-6));
+  const percent = Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+  element.style.width = `${percent}%`;
+}
+
+async function poll() {
+  if (state.running) {
+    try {
+      const status = await invoke("engine_status");
+      meter(document.getElementById("in-meter"), status.in_peak);
+      meter(document.getElementById("out-meter"), status.out_peak);
+      state.running = status.running;
+      state.mode = status.mode;
+      renderPower();
+    } catch (err) {
+      setStatus(String(err), "error");
+    }
+  }
+  window.setTimeout(poll, 120);
+}
+
+async function saveSettings() {
+  await invoke("save_settings", { settings: state.settings });
+}
+
+async function restartIfRunning() {
+  if (!state.running) return;
+  await invoke("restart_engine", { settings: state.settings });
+}
+
+async function togglePower() {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    if (state.running) {
+      await invoke("stop_engine");
+      state.running = false;
+      setStatus(t("stopped"));
+    } else {
+      setStatus(t("starting"));
+      await invoke("start_engine", { settings: state.settings });
+      state.running = true;
+      setStatus(t("running"));
+    }
+    renderPower();
+    await refreshVirtualMic();
+  } catch (err) {
+    setStatus(String(err), "error");
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function toggleAB() {
+  state.mode = state.mode === 0 ? 2 : 0;
+  document.getElementById("ab").setAttribute("aria-pressed", String(state.mode !== 0));
+  try {
+    await invoke("set_monitor_mode", { mode: state.mode });
+  } catch (err) {
+    setStatus(String(err), "error");
+  }
+}
+
+async function applyPreset(name) {
+  try {
+    state.settings.config = await invoke("apply_preset", { preset: name });
+    renderPresets();
+    renderStages();
+    document.getElementById("strength").value = state.settings.config.strength;
+    document.getElementById("strength-value").textContent = state.settings.config.strength;
+    await saveSettings();
+    await restartIfRunning();
+  } catch (err) {
+    setStatus(String(err), "error");
+  }
+}
+
+async function setStage(name, enabled) {
+  try {
+    state.settings.config = await invoke("set_stage", { name, enabled });
+    await saveSettings();
+    await restartIfRunning();
+  } catch (err) {
+    setStatus(String(err), "error");
+  }
+}
+
+async function setStrength(value) {
+  document.getElementById("strength-value").textContent = value;
+  state.settings.config = await invoke("set_strength", { value: Number(value) });
+  await saveSettings();
+}
+
+async function onDeviceChange() {
+  state.settings.input_device = document.getElementById("input-device").value || null;
+  state.settings.output_device = document.getElementById("output-device").value || null;
+  await saveSettings();
+  await restartIfRunning();
+}
+
+function registerEvents() {
+  document.getElementById("power").addEventListener("click", togglePower);
+  document.getElementById("ab").addEventListener("click", toggleAB);
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    applyTheme();
+    state.settings.theme = state.theme;
+    saveSettings();
+  });
+  document.getElementById("lang-toggle").addEventListener("click", () => {
+    state.lang = state.lang === "en" ? "ar" : "en";
+    state.settings.language = state.lang;
+    applyLanguage();
+    saveSettings();
+  });
+  document.querySelectorAll("#presets .chip").forEach((chip) => {
+    chip.addEventListener("click", () => applyPreset(chip.dataset.preset));
+  });
+  document.getElementById("strength").addEventListener("input", (event) => {
+    document.getElementById("strength-value").textContent = event.target.value;
+  });
+  document.getElementById("strength").addEventListener("change", (event) => setStrength(event.target.value));
+  document.getElementById("input-device").addEventListener("change", onDeviceChange);
+  document.getElementById("output-device").addEventListener("change", onDeviceChange);
+}
+
+async function init() {
+  try {
+    state.settings = await invoke("get_settings");
+    state.devices = await invoke("list_devices");
+    state.vmic = await invoke("virtual_mic_info");
+    state.lang = state.settings.language === "ar" ? "ar" : "en";
+    state.theme = state.settings.theme === "light" ? "light" : "dark";
+    document.getElementById("strength").value = state.settings.config.strength;
+    document.getElementById("strength-value").textContent = state.settings.config.strength;
+    applyTheme();
+    applyLanguage();
+    renderDevices();
+    renderPresets();
+    renderStages();
+    renderVirtualMic();
+    renderPower();
+    registerEvents();
+    if (window.__TAURI__ && window.__TAURI__.event) {
+      window.__TAURI__.event.listen("tray-toggle", () => togglePower());
+    }
+    poll();
+  } catch (err) {
+    setStatus(String(err), "error");
+  }
+}
+
+init();

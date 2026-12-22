@@ -4,11 +4,12 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 4 in progress on `windows/virtmic` (T4.2): virtual audio driver detection (Virtual Audio
-Driver, VB-CABLE, Voicemeeter), endpoint pairing and installer hints, exposed by
-`safimic-cli virtual-device`. The matching logic is unit-tested here; installing the signed
-driver and hearing the result on Windows is MT-14. Real hardware is absent on this server. The
-CI runs themselves are still pending user verification. Nothing is merged yet (the user merges).
+Phase 5 in progress on `ui/shell` (T5.1+T5.2): the Tauri v2 desktop app (`desktop/`) with one
+main screen - power, microphone/output pickers, strength, meters, before/after A/B, presets,
+per-stage toggles, English and Arabic (RTL), dark and light - plus a tray menu
+(turn on/off, show, quit) and settings persistence. Real screenshots: `docs/screenshots/`.
+The UI was launched and captured on this server; hearing it needs a real desktop. The CI runs
+themselves are still pending user verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -33,10 +34,11 @@ CI runs themselves are still pending user verification. Nothing is merged yet (t
 | 17 | `linux/app` | T3.3 Linux app loop | done (verified locally) | yes |
 | 18 | `windows/rt-engine` | T4.1 Windows engine | done (no code; CI build) | yes |
 | 19 | `windows/virtmic` | T4.2 Windows virtual mic | done (logic verified locally) | yes |
+| 20 | `ui/shell` | T5.1 shell + T5.2 i18n | done (verified locally) | yes |
 
 ## Next
 
-The desktop UI (Phase 5).
+T5.3 (wizard + accessibility), then packaging.
 
 ## Build environment verification (this server)
 

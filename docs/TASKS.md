@@ -155,18 +155,20 @@ Branch: `windows/virtmic` (stacked on T4.1)
 ## Phase 5 - Desktop UI
 
 ### T5.1 Tauri shell + main screen
-Branch: `ui/shell`
-- [ ] Tauri v2 app; single main screen: power, source picker, strength, meters, before/after, presets.
-- [ ] Tray icon with enable/disable/quit; settings persistence.
+Branch: `ui/shell` (stacked on T4.2)
+- [x] Tauri v2 app; single main screen: power, source picker, strength, meters, before/after, presets.
+- [x] Tray icon with enable/disable/quit; settings persistence.
 - AC: `cargo tauri build` succeeds on Linux; UI test (Playwright) loads the page and toggles state; screenshots in `docs/`.
+- Verified 2026-12-22: `safimic-desktop` builds and runs on this server under Xvfb; real screenshots in `docs/screenshots/` (dark, light). Playwright with a mocked Tauri bridge: power Off->On->Off, preset chips, language toggle -> `dir=rtl`, theme toggle -> light. Tray menu (turn on/off, show, quit) and `settings.json` persistence are wired. Release bundling is T7.2.
 
 ### T5.2 Internationalization (EN/AR, RTL)
-Branch: `ui/i18n`
-- [ ] JSON catalogs, `dir="rtl"` for Arabic, Arabic font fallback, all strings externalized.
+Branch: `ui/shell` (delivered with T5.1, ADR-018)
+- [x] JSON catalogs, `dir="rtl"` for Arabic, Arabic font fallback, all strings externalized.
 - AC: Playwright test switches to Arabic and asserts `dir=rtl` and translated labels.
+- Verified 2026-12-22: EN/AR catalogs in `desktop/ui/app.js`, `dir=rtl` plus Noto Sans Arabic/Cairo fallbacks, logical CSS properties mirror the layout; the Playwright test asserts `dir=rtl` and the Arabic power label, and `docs/screenshots/main-arabic.png` is a real capture.
 
 ### T5.3 First-run wizard + accessibility pass
-Branch: `ui/wizard`
+Branch: `ui/wizard` (stacked on T5.1/5.2)
 - [ ] Wizard: detect virtual mic, guide install, playback test, finish.
 - [ ] Keyboard navigation, ARIA labels, AA contrast.
 - AC: axe-core reports zero serious violations; full flow doable by keyboard only.

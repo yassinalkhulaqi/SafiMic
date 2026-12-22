@@ -22,7 +22,7 @@ const SINK_DESCRIPTION: &str = "SafiMic";
 const SOURCE_DESCRIPTION: &str = "SafiMic Microphone";
 
 /// Runs an external command. Tests replace it with a mock.
-pub trait CommandRunner {
+pub trait CommandRunner: Send {
     /// Runs `program args...` and returns its stdout.
     fn run(&self, program: &str, args: &[&str]) -> Result<String, Error>;
 }

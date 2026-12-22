@@ -338,6 +338,23 @@ impl ChainConfig {
         c
     }
 
+    /// Enables or disables the stage with the given name. Returns false if unknown.
+    pub fn set_stage(&mut self, name: &str, enabled: bool) -> bool {
+        match name {
+            "highpass" => self.highpass.enabled = enabled,
+            "denoise" => self.denoise.enabled = enabled,
+            "dereverb" => self.dereverb.enabled = enabled,
+            "gate" => self.gate.enabled = enabled,
+            "eq" => self.eq.enabled = enabled,
+            "deesser" => self.deesser.enabled = enabled,
+            "compressor" => self.compressor.enabled = enabled,
+            "agc" => self.agc.enabled = enabled,
+            "limiter" => self.limiter.enabled = enabled,
+            _ => return false,
+        }
+        true
+    }
+
     /// Checks the ranges of every field. Returns the first problem found.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.strength > 100 {
@@ -479,6 +496,16 @@ mod tests {
         // Tone stages and the limiter keep their settings.
         assert_eq!(zero.eq, full.eq);
         assert_eq!(zero.limiter, full.limiter);
+    }
+
+    #[test]
+    fn stages_can_be_toggled_by_name() {
+        let mut c = ChainConfig::from_preset(Preset::Meeting);
+        assert!(c.set_stage("denoise", false));
+        assert!(!c.denoise.enabled);
+        assert!(c.set_stage("denoise", true));
+        assert!(c.denoise.enabled);
+        assert!(!c.set_stage("nope", true));
     }
 
     #[test]

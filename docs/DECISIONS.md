@@ -168,3 +168,15 @@ stages, which are kept for usability (rumble guard, silence handling) and can be
 Consequences: every stage remains available and toggleable; the remaining difference must be
 judged by ear (MT-11) before the defaults are frozen. The de-reverb stage stays in the code
 and can be re-enabled per config; its ADR-016 measurement still holds for a pure reverb case.
+
+## ADR-018 - Plain JavaScript UI, and T5.1+T5.2 delivered together
+2026-12-22 - Accepted
+Context: ADR-002 chose Tauri v2 with a "small vanilla TypeScript frontend", but the UI has no
+Node build step in the product (the frontend is served straight from `desktop/ui`), and the
+language switch is part of the main screen markup - splitting i18n into its own branch would
+ship a dead language button.
+Decision: Write the frontend as plain JavaScript modules (no bundler, no TypeScript). Deliver
+T5.1 (shell + main screen) and T5.2 (EN/AR with RTL) on `ui/shell`, and T5.3 (wizard +
+accessibility) on `ui/wizard`.
+Consequences: Type checking is replaced by Playwright UI tests (`desktop/ui/ui.test.mjs`) and
+careful review; there is no npm step in the release build. The TASKS entries record the split.
