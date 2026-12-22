@@ -9,7 +9,8 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use crate::Error;
 
@@ -27,14 +28,48 @@ pub trait CommandRunner: Send {
     fn run(&self, program: &str, args: &[&str]) -> Result<String, Error>;
 }
 
-/// Runs real commands with [`std::process::Command`].
-pub struct ShellRunner;
+/// Runs real commands with [`std::process::Command`], killing them after a timeout.
+pub struct ShellRunner {
+    /// How long a command may run before it is killed.
+    pub timeout: Duration,
+}
+
+impl Default for ShellRunner {
+    fn default() -> Self {
+        Self {
+            timeout: Duration::from_secs(5),
+        }
+    }
+}
 
 impl CommandRunner for ShellRunner {
     fn run(&self, program: &str, args: &[&str]) -> Result<String, Error> {
-        let output = Command::new(program)
+        let child = Command::new(program)
             .args(args)
-            .output()
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| Error::Device(format!("cannot run {program}: {e}")))?;
+        let deadline = Instant::now() + self.timeout;
+        let mut child = child;
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if Instant::now() >= deadline => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(Error::Device(format!(
+                        "{program} timed out after {:?}",
+                        self.timeout
+                    )));
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+                Err(e) => return Err(Error::Device(format!("{program}: {e}"))),
+            }
+        }
+        let output = child
+            .wait_with_output()
             .map_err(|e| Error::Device(format!("cannot run {program}: {e}")))?;
         if !output.status.success() {
             return Err(Error::Device(format!(
@@ -58,17 +93,24 @@ fn parse_module_id(output: &str) -> Result<u32, Error> {
         .map_err(|_| Error::Device(format!("unexpected pactl output: {output:?}")))
 }
 
-/// True when a PipeWire (or PulseAudio) server answers `pactl info`.
+fn stdout_contains(runner: &dyn CommandRunner, args: &[&str], needle: &str) -> bool {
+    runner
+        .run("pactl", args)
+        .map(|out| out.to_lowercase().contains(&needle.to_lowercase()))
+        .unwrap_or(false)
+}
+
+/// True when a PipeWire (or PulseAudio) server answers.
 pub fn server_running(runner: &dyn CommandRunner) -> bool {
-    runner.run("pactl", &["info"]).is_ok()
+    runner.run("pactl", &["list", "short", "sinks"]).is_ok()
 }
 
 /// True when the server is specifically PipeWire.
+///
+/// `pactl info` can block on some minimal servers, so the pulse-protocol module
+/// name is checked instead (pipewire-pulse exposes `module-protocol-pulse`).
 pub fn is_pipewire(runner: &dyn CommandRunner) -> bool {
-    runner
-        .run("pactl", &["info"])
-        .map(|info| info.to_lowercase().contains("pipewire"))
-        .unwrap_or(false)
+    stdout_contains(runner, &["list", "short", "modules"], "protocol-pulse")
 }
 
 /// True when a source with this name is visible to applications.
@@ -84,6 +126,8 @@ pub struct VirtualMic {
     runner: Box<dyn CommandRunner>,
     sink_module: u32,
     source_module: u32,
+    /// Default sink before SafiMic took over (restored on close).
+    previous_sink: Option<String>,
 }
 
 impl VirtualMic {
@@ -92,6 +136,11 @@ impl VirtualMic {
     /// Stale modules from a previous crashed run are unloaded first.
     pub fn create(runner: Box<dyn CommandRunner>) -> Result<Self, Error> {
         Self::cleanup_stale(runner.as_ref());
+        let previous_sink = runner
+            .run("pactl", &["get-default-sink"])
+            .ok()
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty());
         let sink = parse_module_id(&runner.run(
             "pactl",
             &[
@@ -118,19 +167,38 @@ impl VirtualMic {
                 return Err(e);
             }
         };
-        let _ = fs::write(state_file(), format!("{sink} {source}"));
+        let _ = fs::write(
+            state_file(),
+            format!(
+                "{sink} {source}\n{}\n",
+                previous_sink.as_deref().unwrap_or("")
+            ),
+        );
+        // Make SafiMic the default sink so the processed audio (played by the
+        // engine on the default device) reaches the virtual microphone. The
+        // previous default is restored when the mic is closed.
+        let _ = runner.run("pactl", &["set-default-sink", SINK_NAME]);
         Ok(Self {
             runner,
             sink_module: sink,
             source_module: source,
+            previous_sink,
         })
     }
 
     fn cleanup_stale(runner: &dyn CommandRunner) {
         let path = state_file();
         if let Ok(contents) = fs::read_to_string(&path) {
-            for id in contents.split_whitespace() {
-                let _ = runner.run("pactl", &["unload-module", id]);
+            let mut lines = contents.lines();
+            if let Some(ids) = lines.next() {
+                for id in ids.split_whitespace() {
+                    let _ = runner.run("pactl", &["unload-module", id]);
+                }
+            }
+            if let Some(previous) = lines.next() {
+                if !previous.trim().is_empty() {
+                    let _ = runner.run("pactl", &["set-default-sink", previous.trim()]);
+                }
             }
             let _ = fs::remove_file(&path);
         }
@@ -159,6 +227,9 @@ impl VirtualMic {
                 .runner
                 .run("pactl", &["unload-module", &self.sink_module.to_string()]);
             self.sink_module = 0;
+        }
+        if let Some(previous) = self.previous_sink.take() {
+            let _ = self.runner.run("pactl", &["set-default-sink", &previous]);
         }
         let _ = fs::remove_file(state_file());
     }
@@ -196,13 +267,25 @@ mod tests {
                 *id += 1;
                 return Ok(format!("{id}\n"));
             }
+            if args.first() == Some(&"get-default-sink") {
+                return Ok("alsa_output.pci-0000_00_1f.3.analog-stereo\n".to_string());
+            }
             if args.first() == Some(&"info") {
                 return Ok("Server Name: PulseAudio (on PipeWire 1.0)\n".to_string());
             }
-            if args.first() == Some(&"list") {
-                return Ok(
-                    "1\tSafiMic_Microphone\tmodule-remap-source\tfloat32le 1ch\n".to_string(),
-                );
+            match *args {
+                ["list", "short", "modules", ..] => {
+                    return Ok("20\tmodule-protocol-pulse\tPipeWire\n".to_string())
+                }
+                ["list", "short", "sources", ..] => {
+                    return Ok(
+                        "1\tSafiMic_Microphone\tmodule-remap-source\tfloat32le 1ch\n".to_string(),
+                    )
+                }
+                ["list", "short", "sinks", ..] => {
+                    return Ok("0\tSafiMic\tPipeWire\tfloat32le 2ch\n".to_string())
+                }
+                _ => {}
             }
             Ok(String::new())
         }
@@ -227,12 +310,27 @@ mod tests {
             assert_eq!(mic.source_module(), 2);
         }
         let calls = calls.lock().unwrap();
-        assert!(calls[0].contains("module-null-sink"));
-        assert!(calls[0].contains("sink_name=SafiMic"));
-        assert!(calls[1].contains("module-remap-source"));
-        assert!(calls[1].contains("master=SafiMic.monitor"));
-        assert_eq!(calls[calls.len() - 2], "pactl unload-module 2".to_string());
-        assert_eq!(calls[calls.len() - 1], "pactl unload-module 1".to_string());
+        let sink_call = calls
+            .iter()
+            .position(|c| c.contains("module-null-sink"))
+            .expect("sink module loaded");
+        let source_call = calls
+            .iter()
+            .position(|c| c.contains("module-remap-source"))
+            .expect("source module loaded");
+        assert!(sink_call < source_call);
+        assert!(calls[sink_call].contains("sink_name=SafiMic"));
+        assert!(calls[source_call].contains("master=SafiMic.monitor"));
+        assert!(calls.contains(&"pactl set-default-sink SafiMic".to_string()));
+        assert!(calls.contains(
+            &"pactl set-default-sink alsa_output.pci-0000_00_1f.3.analog-stereo".to_string()
+        ));
+        assert_eq!(calls[calls.len() - 3], "pactl unload-module 2".to_string());
+        assert_eq!(calls[calls.len() - 2], "pactl unload-module 1".to_string());
+        assert_eq!(
+            calls[calls.len() - 1],
+            "pactl set-default-sink alsa_output.pci-0000_00_1f.3.analog-stereo"
+        );
     }
 
     #[test]
@@ -246,14 +344,29 @@ mod tests {
     #[test]
     fn stale_modules_are_cleaned_up_first() {
         let path = state_file();
-        fs::write(&path, "41 42").unwrap();
+        fs::write(&path, "41 42\nalsa_output.stale\n").unwrap();
         let (runner, calls) = mock(None);
         let _mic = VirtualMic::create(runner).unwrap();
         let calls = calls.lock().unwrap();
         assert_eq!(calls[0], "pactl unload-module 41");
         assert_eq!(calls[1], "pactl unload-module 42");
+        assert_eq!(calls[2], "pactl set-default-sink alsa_output.stale");
         drop(calls);
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn shell_runner_kills_a_hanging_command() {
+        let runner = ShellRunner {
+            timeout: Duration::from_millis(200),
+        };
+        let started = Instant::now();
+        let result = runner.run("sleep", &["10"]);
+        assert!(result.is_err());
+        assert!(started.elapsed() < Duration::from_secs(3));
+        // And a normal command still works.
+        assert_eq!(runner.run("echo", &["ok"]).unwrap().trim(), "ok");
     }
 
     #[test]

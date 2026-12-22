@@ -440,7 +440,7 @@ fn main() -> Result<()> {
             if virtual_mic {
                 mic = Some(
                     safimic_audio::pipewire::VirtualMic::create(Box::new(
-                        safimic_audio::pipewire::ShellRunner,
+                        safimic_audio::pipewire::ShellRunner::default(),
                     ))
                     .context("cannot create the virtual microphone")?,
                 );
@@ -451,12 +451,10 @@ fn main() -> Result<()> {
                     "--virtual-mic is currently Linux-only; on Windows use a virtual audio driver"
                 );
             }
+            // With the virtual mic on, the engine plays into the default device:
+            // VirtualMic made the SafiMic sink the default (and restores it later).
             #[cfg(target_os = "linux")]
-            let output = if mic.is_some() {
-                Some(safimic_audio::pipewire::SINK_NAME.to_string())
-            } else {
-                output
-            };
+            let output = if mic.is_some() { None } else { output };
             #[cfg(not(target_os = "linux"))]
             let output = {
                 let _: Option<()> = mic;

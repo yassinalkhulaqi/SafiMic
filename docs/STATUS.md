@@ -4,11 +4,13 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 8 in progress on `hardening/robustness` (T8.4): device unplug is handled by a monitor
-that restarts the engine, start/stop are serialized, the capture stream is forced to the
-playback sample rate, errors reach the UI as one plain sentence (EN/AR) and the engine
-lifecycle is logged to `safimic.log`. The physical hotplug test is MT-15. The CI runs
-themselves are still pending user verification. Nothing is merged yet (the user merges).
+Phase 8 in progress on `hardening/virtmic-routing` (T8.5): with PipeWire installed on this
+server, the full path source -> DSP -> `SafiMic_Microphone` was recorded and verified end to end
+(the processed signal came back with the source's harmonics), and the virtual mic modules plus
+the previous default sink were cleaned up on exit. Routing now sets the SafiMic sink as the
+default (ALSA exposes a single PCM), and command execution has a timeout after `pactl info`
+proved able to hang. The physical hotplug test is MT-15. The CI runs themselves are still
+pending user verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -38,10 +40,11 @@ themselves are still pending user verification. Nothing is merged yet (the user 
 | 22 | `packaging/linux` | T7 packaging | deb/AppImage done; Windows/pre-release CI-only | yes |
 | 23 | `hardening/security` | T8.1 Security | done (fuzz blocked) | yes |
 | 24 | `hardening/robustness` | T8.4 Robustness | done (verified locally) | yes |
+| 25 | `hardening/virtmic-routing` | T8.5 PipeWire E2E | done (verified locally) | yes |
 
 ## Next
 
-The 8-hour soak/measurements, the README and the final report.
+The 8-hour soak result, the README and the final report.
 
 ## Build environment verification (this server)
 
