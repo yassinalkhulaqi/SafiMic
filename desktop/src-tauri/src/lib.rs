@@ -55,6 +55,8 @@ struct Monitor {
 struct AppState {
     settings: Mutex<Settings>,
     engine: Mutex<Option<AudioEngine>>,
+    /// Serializes start/stop/restart between UI commands and the tray/device monitor.
+    lifecycle: Mutex<()>,
     monitor: Arc<Monitor>,
     #[cfg(target_os = "linux")]
     virtual_mic: Mutex<Option<safimic_audio::pipewire::VirtualMic>>,
@@ -190,6 +192,24 @@ fn persist(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| e.to_string())
 }
 
+/// Appends one line to `safimic.log` next to the settings file.
+fn log(app: &AppHandle, message: &str) {
+    eprintln!("{message}");
+    let Ok(path) = settings_path(app) else { return };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path.with_file_name("safimic.log"))
+    {
+        use std::io::Write;
+        let _ = writeln!(file, "{stamp} {message}");
+    }
+}
+
 fn load_settings(app: &AppHandle) -> Settings {
     settings_path(app)
         .ok()
@@ -223,6 +243,7 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
 }
 
 fn start_with(state: &AppState, settings: &Settings) -> Result<(), String> {
+    let _lifecycle = state.lifecycle.lock().map_err(|e| e.to_string())?;
     {
         let engine = state.engine.lock().map_err(|e| e.to_string())?;
         if engine.is_some() {
@@ -258,6 +279,7 @@ fn start_with(state: &AppState, settings: &Settings) -> Result<(), String> {
 }
 
 fn stop_with(state: &AppState) -> Result<(), String> {
+    let _lifecycle = state.lifecycle.lock().map_err(|e| e.to_string())?;
     let engine = state.engine.lock().map_err(|e| e.to_string())?.take();
     if let Some(engine) = engine {
         engine.stop();
@@ -276,13 +298,22 @@ fn start_engine(
     settings: Settings,
 ) -> Result<(), String> {
     start_with(&state, &settings)?;
+    log(
+        &app,
+        &format!(
+            "engine started (input {:?}, output {:?}, virtual mic {})",
+            settings.input_device, settings.output_device, settings.virtual_mic
+        ),
+    );
     *state.settings.lock().map_err(|e| e.to_string())? = settings.clone();
     persist(&app, &settings)
 }
 
 #[tauri::command]
-fn stop_engine(state: State<'_, AppState>) -> Result<(), String> {
-    stop_with(&state)
+fn stop_engine(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    stop_with(&state)?;
+    log(&app, "engine stopped");
+    Ok(())
 }
 
 #[tauri::command]
@@ -291,7 +322,17 @@ fn restart_engine(
     state: State<'_, AppState>,
     settings: Settings,
 ) -> Result<(), String> {
-    stop_with(&state)?;
+    {
+        let _lifecycle = state.lifecycle.lock().map_err(|e| e.to_string())?;
+        let engine = state.engine.lock().map_err(|e| e.to_string())?.take();
+        if let Some(engine) = engine {
+            engine.stop();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            *state.virtual_mic.lock().map_err(|e| e.to_string())? = None;
+        }
+    }
     start_with(&state, &settings)?;
     *state.settings.lock().map_err(|e| e.to_string())? = settings.clone();
     persist(&app, &settings)
@@ -418,6 +459,56 @@ fn virtual_mic_info(state: State<'_, AppState>) -> VirtualMicInfo {
     }
 }
 
+/// Watches the engine counters and restarts the audio engine when a device
+/// disappears (an unplugged microphone or speaker bumps `device_errors`).
+fn monitor_devices(app: AppHandle) {
+    let mut last_errors = 0u64;
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let state = app.state::<AppState>();
+        let (running, errors) = {
+            let Ok(engine) = state.engine.lock() else {
+                continue;
+            };
+            match engine.as_ref() {
+                Some(engine) => (true, engine.stats().device_errors),
+                None => (false, 0),
+            }
+        };
+        if !running {
+            last_errors = 0;
+            continue;
+        }
+        if errors > last_errors {
+            let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
+            log(&app, "audio device lost; restarting the engine");
+            {
+                let Ok(_lifecycle) = state.lifecycle.lock() else {
+                    continue;
+                };
+                let engine = state.engine.lock().ok().and_then(|mut e| e.take());
+                if let Some(engine) = engine {
+                    engine.stop();
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            match start_with(&state, &settings) {
+                Ok(()) => {
+                    log(&app, "engine restarted after the device change");
+                    let _ = app.emit("device-restarted", ());
+                }
+                Err(e) => {
+                    log(&app, &format!("cannot restart the engine: {e}"));
+                    let _ = app.emit("device-lost", e);
+                }
+            }
+            last_errors = 0;
+        } else {
+            last_errors = errors;
+        }
+    }
+}
+
 /// Runs the Tauri application.
 pub fn run() {
     tauri::Builder::default()
@@ -447,6 +538,8 @@ pub fn run() {
                 builder = builder.icon(icon.clone());
             }
             builder.build(app)?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || monitor_devices(handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

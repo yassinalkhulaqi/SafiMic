@@ -123,13 +123,30 @@ impl Backend for CpalBackend {
                 .ok_or_else(|| Error::Device("no default input device".into()))?,
         };
 
-        let input_supported = input
-            .default_input_config()
-            .map_err(|e| Error::Device(format!("input config: {e}")))?;
         let output_supported = output
             .default_output_config()
             .map_err(|e| Error::Device(format!("output config: {e}")))?;
         let sample_rate = output_supported.sample_rate().0;
+        // The rings carry one rate for both directions: keep the input at the
+        // output's rate, or fail with a clear message instead of playing
+        // pitch-shifted audio.
+        let input_default = input
+            .default_input_config()
+            .map_err(|e| Error::Device(format!("input config: {e}")))?;
+        let input_supported = if input_default.sample_rate().0 == sample_rate {
+            input_default
+        } else {
+            input
+                .supported_input_configs()
+                .map_err(|e| Error::Device(format!("input configs: {e}")))?
+                .find(|c| c.min_sample_rate().0 <= sample_rate && sample_rate <= c.max_sample_rate().0)
+                .map(|c| c.with_sample_rate(cpal::SampleRate(sample_rate)))
+                .ok_or_else(|| {
+                    Error::Device(format!(
+                        "the input device cannot run at {sample_rate} Hz (the output rate);                          change the output device or its sample rate"
+                    ))
+                })?
+        };
         let input_config = StreamConfig {
             channels: input_supported.channels(),
             sample_rate: input_supported.sample_rate(),
@@ -173,6 +190,32 @@ impl Backend for CpalBackend {
             }),
         })
     }
+}
+
+/// Keeps the capture stream at the playback rate.
+///
+/// The rings carry a single sample rate for both directions. If the input's
+/// default rate differs from `target_rate`, the first supported range that
+/// contains it is used; otherwise the caller gets a clear error instead of
+/// pitch-shifted audio.
+fn pick_input_config(
+    default: cpal::SupportedStreamConfig,
+    ranges: impl Iterator<Item = cpal::SupportedStreamConfigRange>,
+    target_rate: u32,
+) -> Result<cpal::SupportedStreamConfig, Error> {
+    if default.sample_rate().0 == target_rate {
+        return Ok(default);
+    }
+    ranges
+        .filter(|c| c.min_sample_rate().0 <= target_rate && target_rate <= c.max_sample_rate().0)
+        .max_by_key(|c| c.channels())
+        .map(|c| c.with_sample_rate(cpal::SampleRate(target_rate)))
+        .ok_or_else(|| {
+            Error::Device(format!(
+                "the input device cannot run at {target_rate} Hz (the output rate); \
+                 change the output device or its sample rate"
+            ))
+        })
 }
 
 fn build_input<T>(
@@ -226,6 +269,46 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn input_config_follows_the_playback_rate() {
+        use cpal::{SampleFormat, SampleRate, SupportedBufferSize, SupportedStreamConfig};
+        let range = |min, max| {
+            cpal::SupportedStreamConfigRange::new(
+                1,
+                SampleRate(min),
+                SampleRate(max),
+                SupportedBufferSize::Range { min: 64, max: 4096 },
+                SampleFormat::F32,
+            )
+        };
+        let default = SupportedStreamConfig::new(
+            1,
+            SampleRate(44_100),
+            SupportedBufferSize::Range { min: 64, max: 4096 },
+            SampleFormat::F32,
+        );
+        let picked =
+            pick_input_config(default.clone(), [range(8_000, 96_000)].into_iter(), 48_000).unwrap();
+        assert_eq!(picked.sample_rate().0, 48_000);
+        // The default is kept when it already matches.
+        let same = SupportedStreamConfig::new(
+            1,
+            SampleRate(48_000),
+            SupportedBufferSize::Range { min: 64, max: 4096 },
+            SampleFormat::F32,
+        );
+        assert_eq!(
+            pick_input_config(same, std::iter::empty(), 48_000)
+                .unwrap()
+                .sample_rate()
+                .0,
+            48_000
+        );
+        // No range contains the target: a clear error, not pitch-shifted audio.
+        let err = pick_input_config(default, [range(8_000, 41_000)].into_iter(), 48_000);
+        assert!(matches!(err, Err(Error::Device(msg)) if msg.contains("48000 Hz")));
+    }
 
     #[test]
     fn devices_are_listed_without_panicking() {

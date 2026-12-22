@@ -126,6 +126,22 @@ const state = {
   wizardStep: 0,
 };
 
+// Maps technical backend errors to one plain sentence (EN/AR).
+function friendlyError(message) {
+  const text = String(message);
+  const rules = [
+    [/no default input device|no .*input device/i, { en: "No microphone found. Connect one and try again.", ar: "لم يُعثر على ميكروفون. وصّل واحدًا وحاول مجددًا." }],
+    [/no default output device|no .*output device/i, { en: "No speakers or headphones found. Connect one and try again.", ar: "لم يُعثر على سماعة. وصّل واحدة وحاول مجددًا." }],
+    [/cannot run at .* Hz|sample rate/i, { en: "This device cannot run at the required sample rate. Pick another device in Settings.", ar: "هذا الجهاز لا يعمل بمعدل العينات المطلوب. اختر جهازًا آخر من الإعدادات." }],
+    [/pactl|PipeWire|PulseAudio/i, { en: "The virtual microphone is unavailable: install PipeWire (with pipewire-pulse) or run without it.", ar: "الميكروفون الافتراضي غير متاح: ثبّت PipeWire (مع pipewire-pulse) أو شغّل بدونه." }],
+    [/busy|in use/i, { en: "The device is in use by another app. Close it or pick another device.", ar: "الجهاز مستخدم في تطبيق آخر. أغلقه أو اختر جهازًا آخر." }],
+  ];
+  for (const [pattern, message] of rules) {
+    if (pattern.test(text)) return message[state.lang] || message.en;
+  }
+  return text;
+}
+
 function t(key) {
   return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
 }
@@ -281,7 +297,7 @@ async function togglePower() {
     renderPower();
     await refreshVirtualMic();
   } catch (err) {
-    setStatus(String(err), "error");
+    setStatus(friendlyError(err), "error");
   } finally {
     state.busy = false;
   }
@@ -430,6 +446,14 @@ async function init() {
     registerEvents();
     if (window.__TAURI__ && window.__TAURI__.event) {
       window.__TAURI__.event.listen("tray-toggle", () => togglePower());
+      window.__TAURI__.event.listen("device-lost", (event) => {
+        state.running = false;
+        renderPower();
+        setStatus(friendlyError(event.payload), "error");
+      });
+      window.__TAURI__.event.listen("device-restarted", () => {
+        setStatus(t("running"));
+      });
     }
     poll();
     if (!state.settings.first_run_done) openWizard();

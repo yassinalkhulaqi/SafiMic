@@ -4,11 +4,11 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 8 in progress on `hardening/security` (T8.1): `cargo audit` is clean after upgrading
-ringbuf to 0.5.3 (RUSTSEC-2026-0293) and documenting the unreachable tract-nnef advisory
-(`.cargo/audit.toml`, `deny.toml`). The link-parser fuzzing is blocked until the phone source
-exists. The CI runs themselves are still pending user verification. Nothing is merged yet
-(the user merges).
+Phase 8 in progress on `hardening/robustness` (T8.4): device unplug is handled by a monitor
+that restarts the engine, start/stop are serialized, the capture stream is forced to the
+playback sample rate, errors reach the UI as one plain sentence (EN/AR) and the engine
+lifecycle is logged to `safimic.log`. The physical hotplug test is MT-15. The CI runs
+themselves are still pending user verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -37,10 +37,11 @@ exists. The CI runs themselves are still pending user verification. Nothing is m
 | 21 | `ui/wizard` | T5.3 wizard + a11y | done (verified locally) | yes |
 | 22 | `packaging/linux` | T7 packaging | deb/AppImage done; Windows/pre-release CI-only | yes |
 | 23 | `hardening/security` | T8.1 Security | done (fuzz blocked) | yes |
+| 24 | `hardening/robustness` | T8.4 Robustness | done (verified locally) | yes |
 
 ## Next
 
-Robustness (T8.4), measurements, the README and the final report.
+The 8-hour soak/measurements, the README and the final report.
 
 ## Build environment verification (this server)
 
