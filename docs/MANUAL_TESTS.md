@@ -97,3 +97,16 @@ Expected: the tail between words is clearly shorter with de-reverb on; the voice
 natural body (no "phasey" or "underwater" sound); no pumping on sustained vowels.
 3. Speak continuously for 30 s. Expected: no audible dropouts or level pumping.
 
+
+## MT-12 - PipeWire virtual microphone on a real desktop
+
+Setup: Linux desktop with PipeWire (PipeWire-Pulse installed), a microphone.
+
+1. `safimic-cli listen --virtual-mic` (keep it running).
+2. `pactl list short sources` should show `SafiMic_Microphone`.
+3. In Discord/Zoom/OBS pick "SafiMic Microphone" as the input; speak.
+Expected: the remote side hears the cleaned voice; `pactl list short sinks` shows the
+`SafiMic` sink.
+4. Press Ctrl+C. Expected: `SafiMic_Microphone` and the sink disappear.
+5. `kill -9` the process, then start it again. Expected: the stale modules are unloaded at
+   the next start (state file `/tmp/safimic-virtmic-modules`).
