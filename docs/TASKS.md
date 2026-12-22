@@ -96,10 +96,11 @@ Branch: `core/bench`
 - Verified 2026-12-22: LibriSpeech dev-clean (9 files, CC BY 4.0) + ESC-50 (5 files, evaluation only) pinned by SHA-256; two consecutive runs produce byte-identical `results.json`. 45 cases, SNR 5 dB. Mean: raw SI-SDR 3.84 / PESQ 1.342 / STOI 0.795; RNNoise 7.32 / 1.486 / 0.812; DFN3 7.15 / 1.606 / 0.852; full chain -0.36 / 1.343 / 0.735. Found and fixed: `DspChain::latency_samples` counted disabled stages (256-sample de-reverb offset), which misaligned the denoise-only variants. The full chain measuring worse than DFN3 alone is tracked as T2.9.
 
 ### T2.7 Latency measurement
-Branch: `core/latency`
-- [ ] Impulse loopback through the chain at 480-sample blocks; report median/p95 added latency in ms.
-- [ ] CI threshold check against the 40 ms budget.
+Branch: `core/latency` (stacked on T2.6)
+- [x] Impulse loopback through the chain at 480-sample blocks; report median/p95 added latency in ms.
+- [x] CI threshold check against the 40 ms budget.
 - AC: measured number reported in `docs/BENCHMARKS.md`; test fails if > 40 ms.
+- Verified 2026-12-22: a speech-like probe cross-correlated through each chain measures 10.0 ms (RNNoise), 30.0 ms (DFN3) and 35.3 ms (full chain), matching the reported algorithmic latency to 0.04 ms. `safimic-cli latency --preset ... --max-ms` exits non-zero over budget; the unit test asserts p95 <= 40 ms.
 
 ### T2.8 Soak harness
 Branch: `core/soak`

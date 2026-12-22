@@ -4,7 +4,9 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 2 in progress on `core/bench` (T2.6): the benchmark harness runs on a pinned
+Phase 2 in progress on `core/latency` (T2.7): measured latency (speech-like probe
+through each chain) is 10.0 / 30.0 / 35.3 ms for RNNoise / DFN3 / full chain, matching the
+reported algorithmic latency and inside the 40 ms budget. The benchmark harness runs on a pinned
 LibriSpeech + ESC-50 dataset and writes `docs/BENCHMARKS.md` with measured SI-SDR, PESQ-WB,
 STOI and DNSMOS for raw, RNNoise, DeepFilterNet3 and the full chain (45 cases, two
 consecutive runs byte-identical). The full chain currently scores below DFN3 alone; preset
@@ -26,11 +28,12 @@ merged yet (the user merges).
 | 9 | `core/deepfilternet` | T2.4 DeepFilterNet3 | done (verified locally) | yes |
 | 10 | `core/dsp-chain` | T2.5 Full DSP chain | done (verified locally) | yes |
 | 11 | `core/bench` | T2.6 Benchmark harness | done (verified locally) | yes |
+| 12 | `core/latency` | T2.7 Latency measurement | done (verified locally) | yes |
 
 ## Next
 
-T2.7 latency measurement, T2.8 soak harness, T2.9 preset tuning (full chain currently
-scores below DFN3 alone), then the Linux real-time engine.
+T2.8 soak harness, T2.9 preset tuning (full chain currently scores below DFN3 alone),
+then the Linux real-time engine.
 
 ## Build environment verification (this server)
 

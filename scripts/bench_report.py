@@ -127,7 +127,10 @@ def main() -> None:
     )
 
     out.append("## Mean results\n")
-    header = ["Variant"] + [label for _, label, _ in METRIC_COLUMNS] + ["Latency (ms)"]
+    header = ["Variant"] + [label for _, label, _ in METRIC_COLUMNS] + [
+        "Algorithmic latency (ms)",
+        "Measured latency (ms)",
+    ]
     rows = []
     for key in order:
         summary = metrics["summary"][key]
@@ -135,11 +138,14 @@ def main() -> None:
         row += [cell(summary.get(metric), fmt) for metric, _, fmt in METRIC_COLUMNS]
         latency = latency_ms(results, key)
         row.append("-" if latency is None else f"{latency:.1f}")
+        measured = results["summary"].get(key, {}).get("measured_latency_ms")
+        row.append("-" if measured is None else f"{measured:.1f}")
         rows.append(row)
     out.append(table(header, rows))
     out.append(
-        "\nHigher is better. Latency is the algorithmic latency reported by the chain, "
-        "averaged over cases (it does not include device buffers).\n"
+        "\nHigher is better. Algorithmic latency is what the chain reports, averaged "
+        "over cases; measured latency is the delay found by cross-correlating a "
+        "speech-like probe through the chain. Neither includes device buffers.\n"
     )
 
     out.append("## By degradation class\n")
