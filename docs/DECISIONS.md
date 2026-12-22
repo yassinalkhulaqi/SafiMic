@@ -145,3 +145,26 @@ Consequences: Adds 5.33 ms of algorithmic latency (one 256-sample window); the c
 DeepFilterNet is then 35.3 ms, still under the 40 ms budget. The sustained-vowel attenuation
 that this trade-off implies must be judged by ear: MT-11 (real room) and the T2.6 benchmark
 with PESQ/DNSMOS will confirm or overturn it.
+
+## ADR-017 - Presets follow the benchmark; strength scales the processing stages
+2026-12-22 - Accepted
+Context: the T2.6 benchmark showed the Noisy Room preset scoring below DeepFilterNet3 alone
+(PESQ 1.343 vs 1.606, STOI 0.735 vs 0.852, DNSMOS OVR 1.97 vs 2.44, SI-SDR -0.36 vs 7.15 dB),
+and the `strength` slider and `denoise.attenuation_db` were stored but never used (stubs).
+A 15-case stage ablation (DFN plus one stage at a time) showed de-reverb the worst offender
+(DNSMOS SIG 2.98 -> 2.40, STOI 0.871 -> 0.794), then heavy compression (PESQ 1.682 -> 1.479)
+and AGC (1.564); de-esser was the only stage that raised PESQ (1.760), EQ and limiter were
+neutral and the gate and high-pass slightly negative.
+Decision: (1) Wire `attenuation_db` into DeepFilterNet's `atten_lim_db`, and map `strength`
+0-100 onto the processing stages (attenuation cap, de-reverb amount, gate thresholds,
+de-esser threshold, compressor ratio/makeup, AGC boost); tone stages, EQ and the limiter are
+not scaled. (2) Noisy Room keeps denoise + gate + EQ + de-esser + limiter and turns de-reverb,
+the compressor and AGC off by default; Meeting keeps a gentler AGC (6 dB max).
+Measurement after the change (same pinned dataset, 45 cases): full chain SI-SDR 4.05 dB,
+PESQ 1.652, STOI 0.843, DNSMOS SIG/BAK/OVR 2.76/3.67/2.47 versus DFN3 alone 7.17, 1.696, 0.852,
+3.03/3.84/2.75 and raw 3.84, 1.342, 0.795, 2.57/1.75/1.75. The full chain now clearly beats
+the raw input and is within 3% PESQ of DFN3 alone; the remaining gap comes from the tone/gate
+stages, which are kept for usability (rumble guard, silence handling) and can be toggled off.
+Consequences: every stage remains available and toggleable; the remaining difference must be
+judged by ear (MT-11) before the defaults are frozen. The de-reverb stage stays in the code
+and can be re-enabled per config; its ADR-016 measurement still holds for a pure reverb case.

@@ -45,6 +45,8 @@ impl DspChain {
     ) -> Self {
         use crate::stages::{Agc, Compressor, Deesser, Dereverb, Eq, Gate, Limiter};
 
+        let config = &config.scaled_by_strength();
+
         let mut stages: Vec<Box<dyn Stage>> = Vec::new();
         stages.push(Box::new(crate::stages::Highpass::new(
             config.highpass.cutoff_hz,
