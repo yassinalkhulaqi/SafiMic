@@ -4,13 +4,9 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 2 in progress on `core/latency` (T2.7): measured latency (speech-like probe
-through each chain) is 10.0 / 30.0 / 35.3 ms for RNNoise / DFN3 / full chain, matching the
-reported algorithmic latency and inside the 40 ms budget. The benchmark harness runs on a pinned
-LibriSpeech + ESC-50 dataset and writes `docs/BENCHMARKS.md` with measured SI-SDR, PESQ-WB,
-STOI and DNSMOS for raw, RNNoise, DeepFilterNet3 and the full chain (45 cases, two
-consecutive runs byte-identical). The full chain currently scores below DFN3 alone; preset
-tuning is T2.9. The CI runs themselves are still pending user verification. Nothing is
+Phase 2 in progress on `core/soak` (T2.8): `safimic-cli soak` runs the full chain on a
+synthetic speech + noise stream and tracks RSS, xruns, sample drift and non-finite samples.
+A 1-hour run processed 11.7 hours of audio with zero drift, zero non-finite samples and no RSS growth (43.0 MB peak from a 42.3 MB start). The CI runs themselves are still pending user verification. Nothing is
 merged yet (the user merges).
 
 ## Branch order (stacked)
@@ -29,11 +25,12 @@ merged yet (the user merges).
 | 10 | `core/dsp-chain` | T2.5 Full DSP chain | done (verified locally) | yes |
 | 11 | `core/bench` | T2.6 Benchmark harness | done (verified locally) | yes |
 | 12 | `core/latency` | T2.7 Latency measurement | done (verified locally) | yes |
+| 13 | `core/soak` | T2.8 Soak harness | done (verified locally) | yes |
 
 ## Next
 
-T2.8 soak harness, T2.9 preset tuning (full chain currently scores below DFN3 alone),
-then the Linux real-time engine.
+T2.9 preset tuning (full chain currently scores below DFN3 alone), then the Linux real-time
+engine.
 
 ## Build environment verification (this server)
 

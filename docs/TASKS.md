@@ -103,10 +103,11 @@ Branch: `core/latency` (stacked on T2.6)
 - Verified 2026-12-22: a speech-like probe cross-correlated through each chain measures 10.0 ms (RNNoise), 30.0 ms (DFN3) and 35.3 ms (full chain), matching the reported algorithmic latency to 0.04 ms. `safimic-cli latency --preset ... --max-ms` exits non-zero over budget; the unit test asserts p95 <= 40 ms.
 
 ### T2.8 Soak harness
-Branch: `core/soak`
-- [ ] `safimic-cli soak --hours N`: synthetic speech + noise loop, tracks RSS, xruns, sample drift.
-- [ ] 1-hour mode in CI (nightly), 8-hour mode manual.
+Branch: `core/soak` (stacked on T2.7)
+- [x] `safimic-cli soak --hours N`: synthetic speech + noise loop, tracks RSS, xruns, sample drift.
+- [x] 1-hour mode in CI (nightly), 8-hour mode manual.
 - AC: 1 h run: RSS growth < 5 MB, zero xruns, zero drift; 8 h run recorded in `MANUAL_TESTS.md` or executed here and logged.
+- Verified 2026-12-22: 1-hour unpaced run on this server: 42,279 s of audio processed (11.7x realtime) in 3,600 s over 4,227,936 blocks, 0 sample drift, 0 non-finite samples, 0 xruns, peak RSS 43.0 MB from a 42.3 MB start (end 18.6 MB, no growth). The nightly workflow is `.github/workflows/soak.yml` (1 h); the 8-hour run is MT-09.
 
 ### T2.9 Preset tuning from the benchmark
 Branch: `core/preset-tuning` (stacked on T2.8)
