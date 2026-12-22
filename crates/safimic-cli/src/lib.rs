@@ -1,5 +1,7 @@
 //! SafiMic command-line engine library: WAV I/O, resampling and the processing pipeline.
 
+pub mod bench;
+
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};

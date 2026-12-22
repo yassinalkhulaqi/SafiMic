@@ -89,10 +89,11 @@ Branch: `core/dsp-chain`
 
 ### T2.6 Benchmark harness + quality report
 Branch: `core/bench`
-- [ ] Pinned dataset manifest (VCTK speech + noise set, SHA-256 per file), download script, mixing script (5 noise classes, fixed seeds).
-- [ ] `safimic-cli bench` JSON output; `scripts/bench_quality.py` for PESQ/STOI/DNSMOS; SI-SDR in Rust.
-- [ ] Report generator writes `docs/BENCHMARKS.md` with raw vs RNNoise vs DFN3 vs full chain.
+- [x] Pinned dataset manifest (VCTK speech + noise set, SHA-256 per file), download script, mixing script (5 noise classes, fixed seeds).
+- [x] `safimic-cli bench` JSON output; `scripts/bench_quality.py` for PESQ/STOI/DNSMOS; SI-SDR in Rust.
+- [x] Report generator writes `docs/BENCHMARKS.md` with raw vs RNNoise vs DFN3 vs full chain.
 - AC: numbers reproducible on two consecutive runs (identical dataset); report includes hardware and versions.
+- Verified 2026-12-22: LibriSpeech dev-clean (9 files, CC BY 4.0) + ESC-50 (5 files, evaluation only) pinned by SHA-256; two consecutive runs produce byte-identical `results.json`. 45 cases, SNR 5 dB. Mean: raw SI-SDR 3.84 / PESQ 1.342 / STOI 0.795; RNNoise 7.32 / 1.486 / 0.812; DFN3 7.15 / 1.606 / 0.852; full chain -0.36 / 1.343 / 0.735. Found and fixed: `DspChain::latency_samples` counted disabled stages (256-sample de-reverb offset), which misaligned the denoise-only variants. The full chain measuring worse than DFN3 alone is tracked as T2.9.
 
 ### T2.7 Latency measurement
 Branch: `core/latency`
@@ -105,6 +106,12 @@ Branch: `core/soak`
 - [ ] `safimic-cli soak --hours N`: synthetic speech + noise loop, tracks RSS, xruns, sample drift.
 - [ ] 1-hour mode in CI (nightly), 8-hour mode manual.
 - AC: 1 h run: RSS growth < 5 MB, zero xruns, zero drift; 8 h run recorded in `MANUAL_TESTS.md` or executed here and logged.
+
+### T2.9 Preset tuning from the benchmark
+Branch: `core/preset-tuning` (stacked on T2.8)
+- [ ] Ablate every stage on the pinned dataset; retune `NoisyRoom`/`Meeting` so no default stage measurably hurts PESQ/STOI/DNSMOS.
+- [ ] Wire the `strength` slider (0-100) into the stages; it is currently stored but unused (stub found 2026-12-22).
+- AC: `docs/BENCHMARKS.md` regenerated; the tuned full chain beats DFN3 alone on at least PESQ and DNSMOS OVR, or the losing stages are documented as off by default in `DECISIONS.md`.
 
 ## Phase 3 - Linux real-time + virtual mic
 

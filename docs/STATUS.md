@@ -4,10 +4,12 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 2 in progress on `core/dsp-chain` (T2.5): the full DSP chain with all 7 stages,
-including de-reverb (kept after measurement, ADR-016). 61 core tests, 8 CLI integration tests
-and 4 DFN engine tests pass locally; fmt/clippy/release build pass. The CI runs themselves
-are still pending user verification. Nothing is merged yet (the user merges).
+Phase 2 in progress on `core/bench` (T2.6): the benchmark harness runs on a pinned
+LibriSpeech + ESC-50 dataset and writes `docs/BENCHMARKS.md` with measured SI-SDR, PESQ-WB,
+STOI and DNSMOS for raw, RNNoise, DeepFilterNet3 and the full chain (45 cases, two
+consecutive runs byte-identical). The full chain currently scores below DFN3 alone; preset
+tuning is T2.9. The CI runs themselves are still pending user verification. Nothing is
+merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -23,11 +25,12 @@ are still pending user verification. Nothing is merged yet (the user merges).
 | 8 | `core/rnnoise` | T2.3 RNNoise | done (verified locally) | yes |
 | 9 | `core/deepfilternet` | T2.4 DeepFilterNet3 | done (verified locally) | yes |
 | 10 | `core/dsp-chain` | T2.5 Full DSP chain | done (verified locally) | yes |
+| 11 | `core/bench` | T2.6 Benchmark harness | done (verified locally) | yes |
 
 ## Next
 
-T2.6 benchmark harness (quality report with PESQ/STOI/DNSMOS on a public dataset), then T2.7
-latency, T2.8 soak, then the Linux real-time engine.
+T2.7 latency measurement, T2.8 soak harness, T2.9 preset tuning (full chain currently
+scores below DFN3 alone), then the Linux real-time engine.
 
 ## Build environment verification (this server)
 

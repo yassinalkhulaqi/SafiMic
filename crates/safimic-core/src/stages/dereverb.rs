@@ -280,7 +280,7 @@ impl Stage for Dereverb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil;
+    use crate::synth;
 
     fn cfg(amount: f32) -> DereverbConfig {
         DereverbConfig {
@@ -344,7 +344,7 @@ mod tests {
         let mut state = 7u32;
         let decay = (-6.907_755 / (0.6 * SAMPLE_RATE as f32)).exp();
         let input: Vec<f32> = (0..96_000)
-            .map(|i| 0.5 * decay.powi(i) * testutil::lcg_noise(&mut state))
+            .map(|i| 0.5 * decay.powi(i) * synth::lcg_noise(&mut state))
             .collect();
         let mut d = Dereverb::new(&cfg(0.0));
         run(&mut d, &input);
@@ -354,18 +354,18 @@ mod tests {
 
     #[test]
     fn measurably_reduces_late_reverb() {
-        let dry = testutil::speech_like(3.0);
-        let rir = testutil::synthetic_rir(0.6);
-        let wet = testutil::convolve(&dry, &rir);
-        let wet = testutil::normalize_rms(&wet, testutil::rms(&dry));
+        let dry = synth::speech_like(3.0);
+        let rir = synth::synthetic_rir(0.6);
+        let wet = synth::convolve(&dry, &rir);
+        let wet = synth::normalize_rms(&wet, synth::rms(&dry));
 
         let mut d = Dereverb::new(&cfg(1.0));
         let out = run(&mut d, &wet);
         let latency = d.latency_samples();
         let n = dry.len().min(out.len() - latency);
 
-        let before = testutil::si_sdr(&wet[..n], &dry[..n]);
-        let after = testutil::si_sdr(&out[latency..latency + n], &dry[..n]);
+        let before = synth::si_sdr(&wet[..n], &dry[..n]);
+        let after = synth::si_sdr(&out[latency..latency + n], &dry[..n]);
         println!(
             "SI-SDR before {before:.2} dB, after {after:.2} dB (T60 {:.2})",
             d.t60()

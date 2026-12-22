@@ -99,9 +99,16 @@ impl DspChain {
         false
     }
 
-    /// Total algorithmic latency of the chain, in samples.
+    /// Total algorithmic latency of the enabled stages, in samples.
+    ///
+    /// A bypassed stage does not delay the signal, so it must not count towards the
+    /// latency used for alignment (the benchmark and the UI rely on this).
     pub fn latency_samples(&self) -> usize {
-        self.stages.iter().map(|s| s.latency_samples()).sum()
+        self.stages
+            .iter()
+            .filter(|s| s.is_enabled())
+            .map(|s| s.latency_samples())
+            .sum()
     }
 
     /// Stage names in processing order.
@@ -195,6 +202,45 @@ mod tests {
         assert_eq!(chain.stage_names(), vec!["gain", "gain"]);
     }
 
+    struct Delayed {
+        latency: usize,
+        enabled: bool,
+    }
+
+    impl Stage for Delayed {
+        fn name(&self) -> &'static str {
+            "delayed"
+        }
+        fn process(&mut self, _frame: &mut AudioFrame) {}
+        fn reset(&mut self) {}
+        fn set_enabled(&mut self, enabled: bool) {
+            self.enabled = enabled;
+        }
+        fn is_enabled(&self) -> bool {
+            self.enabled
+        }
+        fn latency_samples(&self) -> usize {
+            self.latency
+        }
+    }
+
+    #[test]
+    fn latency_counts_only_enabled_stages() {
+        let mut chain = DspChain::new(vec![
+            Box::new(Delayed {
+                latency: 256,
+                enabled: true,
+            }),
+            Box::new(Delayed {
+                latency: 480,
+                enabled: true,
+            }),
+        ]);
+        assert_eq!(chain.latency_samples(), 736);
+        assert!(chain.set_enabled("delayed", false));
+        assert_eq!(chain.latency_samples(), 480);
+    }
+
     #[test]
     fn canonical_order_has_no_duplicates() {
         let mut seen = std::collections::HashSet::new();
@@ -222,14 +268,14 @@ mod tests {
 
     #[test]
     fn full_chain_is_stable_on_60s_of_speech() {
-        use crate::testutil;
+        use crate::synth;
         use crate::Preset;
 
-        let speech = testutil::speech_like(60.0);
+        let speech = synth::speech_like(60.0);
         let mut noise_state = 3u32;
         let noisy: Vec<f32> = speech
             .iter()
-            .map(|s| s + 0.02 * testutil::lcg_noise(&mut noise_state))
+            .map(|s| s + 0.02 * synth::lcg_noise(&mut noise_state))
             .collect();
         // NoisyRoom enables every stage, so it is a superset of the other presets.
         let config = ChainConfig::from_preset(Preset::NoisyRoom);

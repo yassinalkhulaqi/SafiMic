@@ -1,7 +1,7 @@
-//! Deterministic synthetic signals shared by tests.
+//! Deterministic synthetic signals for tests, benchmarks and soak runs.
 //!
-//! Everything here is seeded and allocation-friendly on purpose: measurements must be
-//! reproducible on any machine, and no test may download a dataset.
+//! Everything here is seeded on purpose: measurements must be reproducible on any
+//! machine, and no test may download a dataset.
 
 use crate::SAMPLE_RATE;
 
