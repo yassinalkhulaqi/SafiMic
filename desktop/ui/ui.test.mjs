@@ -2,7 +2,13 @@
 //
 // They run against the static UI with a mocked Tauri bridge, so no desktop app
 // or audio device is needed: `npm install && npm test` in desktop/ui.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+
+// A real QR code (rendered by the qrcode Python package) of a demo pairing
+// URI, so the screenshot test shows a scannable code instead of a blank box.
+const DEMO_QR = readFileSync(new URL("./test-qr.svg", import.meta.url), "utf8");
 
 const CONFIG = {
   preset: "meeting",
@@ -20,7 +26,7 @@ const CONFIG = {
 
 async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
   await page.addInitScript(
-    ({ config, firstRun, failStart }) => {
+    ({ config, firstRun, failStart, demoQr }) => {
       window.__running = false;
       window.__saved = [];
       window.__TAURI__ = {
@@ -36,6 +42,9 @@ async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
                   theme: "dark",
                   virtual_mic: true,
                   first_run_done: !firstRun,
+                  source: "mic",
+                  phone_port: 47820,
+                  phone_usb: false,
                 };
               case "list_devices":
                 return { inputs: ["Mic A"], outputs: ["Speakers"] };
@@ -59,6 +68,40 @@ async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
                 return { ...config, strength: args.value };
               case "set_stage":
                 return config;
+              case "phone_start":
+              case "phone_new_pairing":
+              case "phone_info":
+                return {
+                  running: true,
+                  port: 47820,
+                  usb: !!args.usbMode,
+                  connected: false,
+                  client: null,
+                  address: null,
+                  buffered_ms: 0,
+                  stats: {},
+                  qr_svg: demoQr,
+                  uri: "safimic://pair?v=1&host=1.2.3.4&port=47820",
+                  detail: "Wi-Fi mode.",
+                  adb_available: true,
+                  adb_devices: [],
+                };
+              case "phone_stop":
+                return {
+                  running: false,
+                  port: 47820,
+                  usb: false,
+                  connected: false,
+                  client: null,
+                  address: null,
+                  buffered_ms: 0,
+                  stats: {},
+                  qr_svg: "",
+                  uri: "",
+                  detail: "",
+                  adb_available: true,
+                  adb_devices: [],
+                };
               default:
                 return null;
             }
@@ -67,13 +110,21 @@ async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
         event: { listen: async () => () => {} },
       };
     },
-    { config: CONFIG, firstRun, failStart }
+    { config: CONFIG, firstRun, failStart, demoQr: DEMO_QR }
   );
 }
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/index.html");
 });
+
+// Run with SAFIMIC_SHOTS=1 to regenerate the README screenshot of the phone
+// panel (the other screenshots are captured the same way).
+async function shot(page, name) {
+  if (!process.env.SAFIMIC_SHOTS) return;
+  const path = fileURLToPath(new URL(`../../docs/screenshots/${name}.png`, import.meta.url));
+  await page.screenshot({ path, fullPage: true });
+}
 
 test("power button starts and stops the engine", async ({ page }) => {
   await mockBridge(page);
@@ -125,4 +176,26 @@ test("first run opens the wizard", async ({ page }) => {
   await expect(page.locator('[data-step="1"]')).toBeVisible();
   await page.click("#wizard-back");
   await expect(page.locator('[data-step="0"]')).toBeVisible();
+});
+
+test("phone source shows the pairing QR code", async ({ page }) => {
+  await mockBridge(page);
+  await page.reload();
+  await expect(page.locator("#phone-panel")).toBeHidden();
+  await page.click("#source-phone");
+  await expect(page.locator("#phone-panel")).toBeVisible();
+  await expect(page.locator("#phone-qr svg")).toBeVisible();
+  await expect(page.locator("#phone-state")).toHaveText("Waiting for the phone");
+  await shot(page, "phone-pairing");
+  await page.click("#source-mic");
+  await expect(page.locator("#phone-panel")).toBeHidden();
+});
+
+test("USB mode switches the transport", async ({ page }) => {
+  await mockBridge(page);
+  await page.reload();
+  await page.click("#source-phone");
+  await expect(page.locator("#phone-usb")).toHaveText("USB cable");
+  await page.click("#phone-usb");
+  await expect(page.locator("#phone-usb")).toHaveText("Wi-Fi");
 });

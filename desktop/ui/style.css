@@ -561,3 +561,56 @@ html[dir="rtl"] .bar i {
     width: 100%;
   }
 }
+
+/* Phone link */
+.segmented {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.phone-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block: 4px 10px;
+  flex-wrap: wrap;
+}
+
+.qr {
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+  background: #ffffff;
+  border-radius: 16px;
+  max-width: 260px;
+  margin: 6px auto 10px;
+}
+
+.qr svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.phone-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+
+.muted.small {
+  font-size: 12px;
+}
+
+.pairing-uri {
+  display: block;
+  margin-block: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--card-border);
+  font-size: 11px;
+  word-break: break-all;
+  user-select: all;
+}

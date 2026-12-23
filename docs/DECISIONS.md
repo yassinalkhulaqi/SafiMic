@@ -180,3 +180,26 @@ T5.1 (shell + main screen) and T5.2 (EN/AR with RTL) on `ui/shell`, and T5.3 (wi
 accessibility) on `ui/wizard`.
 Consequences: Type checking is replaced by Playwright UI tests (`desktop/ui/ui.test.mjs`) and
 careful review; there is no npm step in the release build. The TASKS entries record the split.
+
+## ADR-019 - Phone link: pinned TLS with a pairing token, raw PCM instead of Opus
+2026-12-23 - Accepted
+Context: T6.2/T6.3 need an encrypted, authenticated link paired by QR code. The PROMPT
+suggests "low-latency Opus"; Opus on Android means an NDK build of libopus (or a
+MediaCodec encoder whose presence varies by device) and on the desktop the C libopus with
+cmake - both against the "no cmake" dependency policy and the 10 MB APK target.
+Decision: (1) The desktop is a rustls TLS server with a self-signed certificate; the QR code
+carries the certificate's SHA-256 fingerprint plus a 32-byte random token. The phone pins the
+fingerprint in its TrustManager (and re-checks it after the handshake) and proves the token in
+the hello message; the server compares it in constant time. This gives encryption
+(TLS 1.2/1.3) and mutual authentication without a CA or accounts. (2) Audio is 16-bit
+mono PCM at 48 kHz in 20 ms frames over the TLS stream, with an adaptive jitter buffer
+(60 ms target, 200 ms cap) on the desktop. TCP delivers frames in order and retransmits
+losses, so no packet-loss concealment is needed; a 768 kbit/s stream is trivial for Wi-Fi
+or USB. (3) USB mode is `adb reverse`, so the same TLS link runs on 127.0.0.1.
+Measurement: the Rust loopback test streams 500 frames through a real PhoneServer and
+checks ordering and the client name; the jitter buffer is unit-tested for overflow
+trimming, wake-on-push and 0-sample timeouts. Wi-Fi latency is measured on a real phone
+(MT-17).
+Consequences: no audio compression, so bandwidth is higher than Opus (768 vs ~32 kbit/s)
+but quality is lossless and the APK stays small (release APK 0.29 MB). Opus can be added
+behind the same hello `codec` field later without changing pairing or TLS.

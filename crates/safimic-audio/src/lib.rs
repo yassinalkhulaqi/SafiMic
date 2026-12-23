@@ -12,8 +12,10 @@
 //! provides a deterministic device for tests.
 
 pub mod callbacks;
+pub mod capture_source;
 pub mod engine;
 pub mod fake;
+pub mod phone;
 pub mod virtual_device;
 
 #[cfg(target_os = "linux")]
@@ -21,11 +23,13 @@ pub mod pipewire;
 
 mod cpal_backend;
 
+pub use capture_source::CaptureSource;
 pub use cpal_backend::{list_devices, CpalBackend};
 pub use engine::{
     AudioEngine, Backend, BackendHandle, EngineConfig, EngineSnapshot, EngineStats, Processor,
     ProcessorFactory, StartedBackend,
 };
+pub use phone::PhoneBackend;
 
 /// Errors raised while starting or running the engine.
 #[derive(Debug)]

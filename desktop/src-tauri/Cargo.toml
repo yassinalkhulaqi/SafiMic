@@ -21,3 +21,4 @@ serde_json = "1.0.157"
 safimic-audio.workspace = true
 safimic-core.workspace = true
 safimic-dfn.workspace = true
+safimic-net.workspace = true
