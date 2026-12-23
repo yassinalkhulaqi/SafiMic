@@ -140,9 +140,10 @@ Branch: `linux/app` (stacked on T3.2)
 ## Phase 4 - Windows real-time + virtual mic
 
 ### T4.1 Windows WASAPI engine
-Branch: `windows/rt-engine`
-- [ ] cpal WASAPI host with shared-mode 48 kHz, same engine API as Linux.
+Branch: `windows/rt-engine` (stacked on T3.3)
+- [x] cpal WASAPI host with shared-mode 48 kHz, same engine API as Linux.
 - AC: cross-compile check in CI (windows job); runtime verified on a real machine (manual).
+- Verified 2026-12-22: no code of its own - `cpal::default_host()` is WASAPI on Windows and `safimic-audio` is platform-neutral (the same `CpalBackend`/engine runs there). The CI windows job builds it; real-device runtime is MT-14.
 
 ### T4.2 Windows virtual mic integration
 Branch: `windows/virtmic`
