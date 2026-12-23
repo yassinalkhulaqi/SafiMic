@@ -203,3 +203,28 @@ trimming, wake-on-push and 0-sample timeouts. Wi-Fi latency is measured on a rea
 Consequences: no audio compression, so bandwidth is higher than Opus (768 vs ~32 kbit/s)
 but quality is lossless and the APK stays small (release APK 0.29 MB). Opus can be added
 behind the same hello `codec` field later without changing pairing or TLS.
+
+## ADR-020 - Android app: classic Views, in-app language switch, debug-signed fallback
+2026-12-23 - Accepted
+Context: the app must be complete, bilingual (EN/AR with RTL), reconnect on its own and stay
+under 10 MB. Choices: Compose vs Views, AndroidX vs not, QR scanning library, signing.
+Decision: (1) Classic Android Views (a single ScrollView layout, no Compose) - Compose adds
+several MB and none of its benefits matter on one screen. (2) `android.useAndroidX=true`
+exists only because zxing-android-embedded needs it; there is no AppCompat/Material
+dependency and the activity extends `android.app.Activity`. (3) QR scanning uses
+com.journeyapps:zxing-android-embedded (the camera activity plus zxing-core; a manual paste
+field is kept as a fallback). (4) The language switch is an in-app toggle implemented with
+`attachBaseContext` + `createConfigurationContext`, so no AppCompat locale APIs are needed;
+resource files are `values/` and `values-ar/`. (5) Streaming runs in a foreground service
+(`microphone` type, low-importance notification, partial wake lock) so Android does not kill
+it; START_STICKY plus an exponential-backoff reconnect loop in the client handle recovery.
+(6) The release build is signed with the debug key unless a keystore is supplied through
+SAFIMIC_KEYSTORE* environment variables (CI secrets), so `assembleRelease` is always
+installable; the README marks such builds as debug-signed. (7) A Gradle wrapper pinned to
+8.11.1 (the AGP 8.7.3-supported version) is committed so the app builds without a local
+Gradle.
+Measurement: release APK (R8 + resource shrinking) is 0.29 MB (301,021 bytes), debug 1.2 MB,
+against the 10 MB target; `lintDebug`/`lintRelease` pass with warnings only; 9 JVM unit tests
+cover the pairing parser, wire helpers, level math and the resampler.
+Consequences: the UI is plain but fast and small; adding Compose later would be a rewrite.
+The zxing scanner brings a camera permission that is only used for pairing.

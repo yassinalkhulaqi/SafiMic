@@ -1,8 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SafiMic</string>
-    <string name="status_idle">غير متصل</string>
-    <string name="status_muted">مكتوم</string>
-    <string name="info_not_connected">اقترن بتطبيق SafiMic على الحاسوب</string>
+
+    <string name="tagline">هاتفك ميكروفون نقي</string>
+
+    <string name="state_idle">غير متصل</string>
+    <string name="state_connecting">جارٍ الاتصال…</string>
+    <string name="state_connected">متصل</string>
+    <string name="state_error">جارٍ إعادة الاتصال…</string>
+    <string name="state_running">جارٍ إرسال الميكروفون</string>
+    <string name="state_not_running">الميكروفون متوقف</string>
+
+    <string name="start">تشغيل الميكروفون</string>
+    <string name="stop">إيقاف</string>
     <string name="mute">كتم</string>
+    <string name="unmute">إلغاء الكتم</string>
+    <string name="muted">مكتوم</string>
+    <string name="usb_mode">وضع كابل USB</string>
+    <string name="usb_hint">استخدمه عندما يكون الهاتف موصولًا بالحاسوب مع تفعيل تصحيح USB.</string>
+
+    <string name="pairing_title">الاقتران</string>
+    <string name="pairing_none">لم يتم الاقتران بعد. امسح رمز QR الذي يعرضه تطبيق الحاسوب.</string>
+    <string name="pairing_paired">مقترن بـ %1$s</string>
+    <string name="pairing_unnamed">حاسوب</string>
+    <string name="scan_qr">مسح رمز QR</string>
+    <string name="enter_code">إدخال الرمز</string>
+    <string name="forget">نسيان</string>
+    <string name="manual_title">ألصق رمز الاقتران</string>
+    <string name="manual_hint">safimic://pair?…</string>
+    <string name="manual_save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="invalid_code">رمز الاقتران غير صالح.</string>
+
+    <string name="level">المستوى</string>
+    <string name="privacy">يذهب الصوت مباشرة إلى حاسوبك عبر الشبكة المحلية. بلا سحابة، بلا حسابات، بلا تتبّع.</string>
+    <string name="language">English</string>
+    <string name="permission_needed">يحتاج SafiMic إلى إذن الميكروفون ليعمل.</string>
+    <string name="grant">منح الإذن</string>
+
+    <string name="notif_channel">رابط الهاتف</string>
+    <string name="notif_channel_desc">يعرض حالة الاتصال أثناء مشاركة الميكروفون.</string>
+    <string name="notif_connecting">جارٍ الاتصال بالحاسوب…</string>
+    <string name="notif_connected">جارٍ الإرسال إلى %1$s</string>
+    <string name="notif_reconnecting">إعادة الاتصال (%1$s)</string>
+    <string name="notif_stopped">متوقف</string>
+    <string name="error_no_mic">تعذّر فتح الميكروفون.</string>
+    <string name="error_no_camera">لا يوجد تطبيق كاميرا لمسح الرمز.</string>
 </resources>
