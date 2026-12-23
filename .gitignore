@@ -25,6 +25,9 @@ android/local.properties
 *.onnx
 !vendor/**/*.onnx
 /bench-data/
+/bench/data/
+/bench/out/
+__pycache__/
 
 # Env and secrets
 .env

@@ -10,10 +10,13 @@ rust-version.workspace = true
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
+claxon = "0.4.3"
 hound = "3.5.1"
 rubato = "5.1.1"
 safimic-core.workspace = true
 safimic-dfn.workspace = true
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 
 [dev-dependencies]
 tempfile = "3.27.0"

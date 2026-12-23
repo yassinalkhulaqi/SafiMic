@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "speech": {
+    "name": "librispeech-dev-clean",
+    "url": "https://www.openslr.org/resources/12/dev-clean.tar.gz",
+    "archive_sha256": "76f87d090650617fca0cac8f88b9416e0ebf80350acb97b343a85fa903728ab3",
+    "license": "CC BY 4.0",
+    "files": [
+      {
+        "path": "LibriSpeech/dev-clean/1462/170142/1462-170142-0000.flac",
+        "sha256": "08c17c6a59de702386a5c79b49b9d8f7fce1870b2d89b68607523f11d07b61ce"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/1462/170142/1462-170142-0002.flac",
+        "sha256": "dbc441b62de949f9fafdb9912167b19f9038224144849cfceefc642d73b26fda"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/1462/170142/1462-170142-0004.flac",
+        "sha256": "91f5e31f1cf26a3729937ec9560a8f2965dab1cab59b7a90e78c78bbfee193e5"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/2277/149896/2277-149896-0000.flac",
+        "sha256": "fead3e0c481f1c637fe6ec8edef42506c7c2d33a3fb7519bfdf5815b31150303"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/2277/149896/2277-149896-0002.flac",
+        "sha256": "ade2caad47934462292358ba49acf7f048ced0595615492b4b20866d118bf901"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/2277/149896/2277-149896-0004.flac",
+        "sha256": "ed54e3c104353811fe907ea4042fca210ee4dc2db29067ee7d29b9a51c954a46"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/2902/9006/2902-9006-0000.flac",
+        "sha256": "649429153bb150bce8cc147b557d6a17cd9189fce47032279e4cc0f33596b8f5"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/2902/9006/2902-9006-0002.flac",
+        "sha256": "14515713170404e20a8517bade2b6cf132dcad79b02e570ab3d60609c86d4e57"
+      },
+      {
+        "path": "LibriSpeech/dev-clean/2902/9006/2902-9006-0004.flac",
+        "sha256": "cc279b23cb174d92f0f0050f242c8199826630b331c03f6a2844698930aa65c7"
+      }
+    ]
+  },
+  "noise": {
+    "name": "esc50",
+    "base_url": "https://raw.githubusercontent.com/karolpiczak/ESC-50/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6",
+    "license": "CC BY-NC 3.0 (downloaded for evaluation only, never redistributed)",
+    "files": [
+      {
+        "path": "audio/1-137-A-32.wav",
+        "sha256": "d68e4716f74f073be8f78f5fe8e45daf7c09b0ec0575b21f57989d803536abb3"
+      },
+      {
+        "path": "audio/1-100210-A-36.wav",
+        "sha256": "f97e97b0fe0afce323d858503b6fa3ffd6c8cb1162c43cf3b24461300fb9abf6"
+      },
+      {
+        "path": "audio/1-17124-A-43.wav",
+        "sha256": "9d5e01e07a386ee36c2e73f40817d132a54d91c936eccc01414280abca5a4209"
+      },
+      {
+        "path": "audio/1-31482-A-42.wav",
+        "sha256": "e4c640a001c2abe808389c90b90ba7084fb1922d58235e3ec95c18c4afb4ef5c"
+      },
+      {
+        "path": "audio/1-18527-A-44.wav",
+        "sha256": "83eb3e6065246fd87d1acbbe414aa5bfb7c2081a57c188713cdc017819ffc38f"
+      }
+    ]
+  },
+  "degradations": [
+    {
+      "name": "keyboard",
+      "kind": "additive",
+      "sources": ["audio/1-137-A-32.wav"]
+    },
+    {
+      "name": "fan",
+      "kind": "additive",
+      "sources": ["audio/1-100210-A-36.wav"]
+    },
+    {
+      "name": "street",
+      "kind": "additive",
+      "sources": [
+        "audio/1-17124-A-43.wav",
+        "audio/1-31482-A-42.wav",
+        "audio/1-18527-A-44.wav"
+      ]
+    },
+    {
+      "name": "babble",
+      "kind": "babble",
+      "voices": 6
+    },
+    {
+      "name": "reverb",
+      "kind": "reverb",
+      "t60": 0.6
+    }
+  ],
+  "mix": {
+    "snr_db": 5.0,
+    "seed": 1234
+  }
+}

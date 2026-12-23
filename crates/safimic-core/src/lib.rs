@@ -10,9 +10,7 @@ pub mod dsp;
 pub mod frame;
 pub mod stage;
 pub mod stages;
-
-#[cfg(test)]
-pub(crate) mod testutil;
+pub mod synth;
 
 pub use chain::{DspChain, STAGE_ORDER};
 pub use config::{

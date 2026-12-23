@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use safimic_cli::bench::{run_bench, BenchOptions, Variant};
 use safimic_cli::{process_file, ProcessOptions};
 use safimic_core::{ChainConfig, Preset};
 
@@ -39,6 +40,46 @@ enum Command {
         #[arg(long, value_parser = parse_stage, value_name = "NAME=on|off")]
         stage: Vec<(String, bool)>,
     },
+    /// Run the pinned-dataset quality benchmark (see bench/manifest.json).
+    Bench {
+        /// Dataset manifest.
+        #[arg(long, default_value = "bench/manifest.json")]
+        manifest: PathBuf,
+        /// Verified dataset directory (run scripts/fetch_bench_data.py first).
+        #[arg(long, default_value = "bench/data")]
+        data_dir: PathBuf,
+        /// Output directory for results.json and the rendered WAVs.
+        #[arg(long, default_value = "bench/out")]
+        out_dir: PathBuf,
+        /// Only the first N speech files (smoke run).
+        #[arg(long)]
+        limit: Option<usize>,
+        /// Variants to run (repeatable or comma separated); default: all.
+        #[arg(long, value_enum, value_delimiter = ',')]
+        variants: Vec<VariantArg>,
+        /// Write results.json only, without the per-variant WAVs.
+        #[arg(long)]
+        no_wav: bool,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum VariantArg {
+    Raw,
+    RnnNoise,
+    Dfn3,
+    Full,
+}
+
+impl From<VariantArg> for Variant {
+    fn from(v: VariantArg) -> Self {
+        match v {
+            VariantArg::Raw => Variant::Raw,
+            VariantArg::RnnNoise => Variant::RnnNoise,
+            VariantArg::Dfn3 => Variant::DeepFilterNet,
+            VariantArg::Full => Variant::FullChain,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -112,6 +153,40 @@ fn main() -> Result<()> {
                 stats.output_samples
             );
             println!("peak:   {:.1} dBFS", 20.0 * stats.peak.max(1e-9).log10());
+        }
+        Command::Bench {
+            manifest,
+            data_dir,
+            out_dir,
+            limit,
+            variants,
+            no_wav,
+        } => {
+            let variants = if variants.is_empty() {
+                Variant::ALL.to_vec()
+            } else {
+                variants.into_iter().map(Variant::from).collect()
+            };
+            let options = BenchOptions {
+                manifest,
+                data_dir,
+                out_dir: out_dir.clone(),
+                limit,
+                variants,
+                write_wavs: !no_wav,
+            };
+            let results = run_bench(&options)?;
+            let json = serde_json::to_string_pretty(&results).context("serialize results")?;
+            std::fs::create_dir_all(&out_dir)
+                .with_context(|| format!("cannot create {}", out_dir.display()))?;
+            std::fs::write(out_dir.join("results.json"), json).context("write results.json")?;
+            for (variant, summary) in &results.summary {
+                println!(
+                    "{variant:>8}: mean SI-SDR {:6.2} dB over {} cases",
+                    summary.mean_si_sdr_db, summary.cases
+                );
+            }
+            println!("results: {}", out_dir.join("results.json").display());
         }
     }
     Ok(())
