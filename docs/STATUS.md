@@ -4,12 +4,11 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 7 in progress on `packaging/linux` (T7.2): the desktop bundles build locally -
-`SafiMic_0.1.0_amd64.deb` (17 MB) and `SafiMic_0.1.0_amd64.AppImage` (42 MB, started on Xvfb).
-`.github/workflows/release.yml` builds the Linux and Windows installers on a `v*` tag,
-publishes a draft pre-release and uploads `SHA256SUMS`. The Windows `.exe` and the pre-release
-itself are CI-only and unverified from this server; no tag was pushed. The CI runs themselves
-are still pending user verification. Nothing is merged yet (the user merges).
+Phase 8 in progress on `hardening/security` (T8.1): `cargo audit` is clean after upgrading
+ringbuf to 0.5.3 (RUSTSEC-2026-0293) and documenting the unreachable tract-nnef advisory
+(`.cargo/audit.toml`, `deny.toml`). The link-parser fuzzing is blocked until the phone source
+exists. The CI runs themselves are still pending user verification. Nothing is merged yet
+(the user merges).
 
 ## Branch order (stacked)
 
@@ -37,10 +36,11 @@ are still pending user verification. Nothing is merged yet (the user merges).
 | 20 | `ui/shell` | T5.1 shell + T5.2 i18n | done (verified locally) | yes |
 | 21 | `ui/wizard` | T5.3 wizard + a11y | done (verified locally) | yes |
 | 22 | `packaging/linux` | T7 packaging | deb/AppImage done; Windows/pre-release CI-only | yes |
+| 23 | `hardening/security` | T8.1 Security | done (fuzz blocked) | yes |
 
 ## Next
 
-Hardening (T8) and the README, then the final report.
+Robustness (T8.4), measurements, the README and the final report.
 
 ## Build environment verification (this server)
 

@@ -1,0 +1,7 @@
+[advisories]
+# RUSTSEC-2026-0217 (tract-nnef: integer overflow in the NNEF parser).
+# SafiMic only loads its own DeepFilterNet3 ONNX model, which is embedded in the
+# binary and pinned by SHA-256 (vendor/deepfilternet/PROVENANCE.md); the NNEF
+# parser is never reachable and no user-supplied model is loaded at runtime.
+# The fix needs a tract major upgrade inside the vendored DeepFilterNet 0.5.6.
+ignore = ["RUSTSEC-2026-0217"]

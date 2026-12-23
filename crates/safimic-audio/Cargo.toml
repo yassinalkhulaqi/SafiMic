@@ -9,7 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 cpal = "0.16"
-ringbuf = "0.4"
+ringbuf = "0.5"
 
 [dev-dependencies]
 safimic-core.workspace = true
