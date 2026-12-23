@@ -28,14 +28,24 @@ pub struct DeepFilterNet {
     enhanced: Array2<f32>,
     frame_size: usize,
     latency: usize,
+    attenuation_db: f32,
     failed_frames: u64,
 }
 
 impl DeepFilterNet {
     /// Loads the embedded DeepFilterNet3 model.
     pub fn new() -> Result<Self, InitError> {
+        Self::with_attenuation(100.0)
+    }
+
+    /// Loads the model with a maximum noise attenuation, in dB.
+    ///
+    /// 100 dB (the default) means no limit; 0 dB performs no noise reduction;
+    /// values in between cap how far the noise can be pushed down.
+    pub fn with_attenuation(attenuation_db: f32) -> Result<Self, InitError> {
         let params = df::tract::DfParams::default();
-        let runtime = df::tract::RuntimeParams::default();
+        let runtime =
+            df::tract::RuntimeParams::default().with_atten_lim(attenuation_db.clamp(0.0, 100.0));
         let model =
             df::tract::DfTract::new(params, &runtime).map_err(|e| InitError(e.to_string()))?;
         let frame_size = model.hop_size;
@@ -45,6 +55,7 @@ impl DeepFilterNet {
             enhanced: Array2::zeros((1, frame_size)),
             frame_size,
             latency,
+            attenuation_db: attenuation_db.clamp(0.0, 100.0),
             failed_frames: 0,
             model,
         })
@@ -92,7 +103,7 @@ impl Denoiser for DeepFilterNet {
     }
 
     fn reset(&mut self) {
-        if let Ok(model) = DeepFilterNet::new() {
+        if let Ok(model) = DeepFilterNet::with_attenuation(self.attenuation_db) {
             *self = model;
         }
     }
@@ -156,6 +167,29 @@ mod tests {
             out
         };
         assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn attenuation_limit_caps_noise_reduction() {
+        let input: Vec<f32> = (0..48_000)
+            .map(|i| 0.05 * ((i * 7919 % 1000) as f32 / 500.0 - 1.0))
+            .collect();
+        let run = |limit: f32| {
+            let mut d = DeepFilterNet::with_attenuation(limit).unwrap();
+            let mut out = Vec::new();
+            for chunk in input.chunks_exact(480) {
+                let mut frame = chunk.to_vec();
+                d.process_frame(&mut frame);
+                out.extend_from_slice(&frame);
+            }
+            rms(&out[24_000..])
+        };
+        let unlimited = run(100.0);
+        let capped = run(6.0);
+        assert!(
+            capped > unlimited * 1.2,
+            "6 dB limit ({capped}) should keep more noise than no limit ({unlimited})"
+        );
     }
 
     #[test]

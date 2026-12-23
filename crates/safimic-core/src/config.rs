@@ -78,7 +78,7 @@ impl Default for DenoiseConfig {
         Self {
             enabled: true,
             engine: DenoiseEngine::DeepFilterNet,
-            attenuation_db: 30.0,
+            attenuation_db: 100.0,
         }
     }
 }
@@ -272,16 +272,17 @@ impl ChainConfig {
         };
         match preset {
             Preset::Meeting => {
-                c.denoise.attenuation_db = 25.0;
+                c.denoise.attenuation_db = 100.0;
                 c.gate.threshold_db = -48.0;
                 c.gate.open_threshold_db = -42.0;
                 c.eq.preset = EqPreset::Voice;
                 c.compressor.ratio = 2.0;
                 c.agc.enabled = true;
+                c.agc.max_gain_db = 6.0;
             }
             Preset::Gaming => {
                 c.strength = 65;
-                c.denoise.attenuation_db = 30.0;
+                c.denoise.attenuation_db = 100.0;
                 c.gate.threshold_db = -40.0;
                 c.gate.open_threshold_db = -34.0;
                 c.gate.release_ms = 80.0;
@@ -291,7 +292,7 @@ impl ChainConfig {
             }
             Preset::Podcast => {
                 c.strength = 35;
-                c.denoise.attenuation_db = 20.0;
+                c.denoise.attenuation_db = 100.0;
                 c.gate.enabled = false;
                 c.eq.preset = EqPreset::Podcast;
                 c.deesser.enabled = true;
@@ -300,18 +301,40 @@ impl ChainConfig {
                 c.agc.target_db = -16.0;
             }
             Preset::NoisyRoom => {
+                // Tuned on the pinned benchmark (ADR-017): de-reverb and heavy
+                // compression/AGC lowered PESQ/STOI/DNSMOS, so they stay gentle.
                 c.strength = 85;
-                c.denoise.attenuation_db = 35.0;
-                c.dereverb.enabled = true;
+                c.denoise.attenuation_db = 100.0;
+                c.dereverb.enabled = false;
                 c.gate.threshold_db = -42.0;
                 c.gate.open_threshold_db = -36.0;
                 c.eq.preset = EqPreset::Voice;
                 c.deesser.enabled = true;
-                c.compressor.ratio = 3.5;
-                c.agc.max_gain_db = 15.0;
+                c.compressor.enabled = false;
+                c.agc.enabled = false;
             }
             Preset::Custom => {}
         }
+        c
+    }
+
+    /// Applies the 0-100 strength slider to the processing stages.
+    ///
+    /// `strength` scales how hard the chain works: the denoiser's attenuation
+    /// cap, the de-reverb amount, the gate thresholds, the de-esser threshold,
+    /// the compressor ratio/makeup and the AGC boost. Tone stages (high-pass, EQ)
+    /// and the limiter are not scaled. 100 returns the configuration unchanged.
+    pub fn scaled_by_strength(&self) -> Self {
+        let mut c = self.clone();
+        let s = self.strength as f32 / 100.0;
+        c.denoise.attenuation_db *= s;
+        c.dereverb.amount *= s;
+        c.gate.threshold_db -= 24.0 * (1.0 - s);
+        c.gate.open_threshold_db -= 24.0 * (1.0 - s);
+        c.deesser.threshold_db += 18.0 * (1.0 - s);
+        c.compressor.ratio = 1.0 + (self.compressor.ratio - 1.0) * s;
+        c.compressor.makeup_db *= s;
+        c.agc.max_gain_db *= s;
         c
     }
 
@@ -325,7 +348,7 @@ impl ChainConfig {
             "denoise.attenuation_db",
             self.denoise.attenuation_db,
             0.0,
-            60.0,
+            100.0,
         )?;
         check_range("dereverb.amount", self.dereverb.amount, 0.0, 1.0)?;
         check_range("gate.threshold_db", self.gate.threshold_db, -80.0, 0.0)?;
@@ -436,6 +459,26 @@ mod tests {
             let back = ChainConfig::from_json(&c.to_json()).expect("roundtrip");
             assert_eq!(back, c);
         }
+    }
+
+    #[test]
+    fn strength_scales_the_processing_stages() {
+        let mut full = ChainConfig::from_preset(Preset::NoisyRoom);
+        full.strength = 100;
+        assert_eq!(full.scaled_by_strength(), full);
+
+        let mut zero = full.clone();
+        zero.strength = 0;
+        let zero = zero.scaled_by_strength();
+        assert_eq!(zero.denoise.attenuation_db, 0.0);
+        assert_eq!(zero.dereverb.amount, 0.0);
+        assert_eq!(zero.agc.max_gain_db, 0.0);
+        assert_eq!(zero.compressor.ratio, 1.0);
+        assert!(zero.gate.threshold_db < full.gate.threshold_db);
+        assert!(zero.deesser.threshold_db > full.deesser.threshold_db);
+        // Tone stages and the limiter keep their settings.
+        assert_eq!(zero.eq, full.eq);
+        assert_eq!(zero.limiter, full.limiter);
     }
 
     #[test]

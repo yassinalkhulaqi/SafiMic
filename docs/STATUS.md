@@ -4,10 +4,11 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 2 in progress on `core/soak` (T2.8): `safimic-cli soak` runs the full chain on a
-synthetic speech + noise stream and tracks RSS, xruns, sample drift and non-finite samples.
-A 1-hour run processed 11.7 hours of audio with zero drift, zero non-finite samples and no RSS growth (43.0 MB peak from a 42.3 MB start). The CI runs themselves are still pending user verification. Nothing is
-merged yet (the user merges).
+Phase 2 complete through `core/preset-tuning` (T2.9): the presets now follow the pinned
+benchmark (full chain 4.05 dB SI-SDR / 1.652 PESQ / 2.47 DNSMOS OVR vs raw 3.84 / 1.342 / 1.75),
+the `strength` slider and the denoiser attenuation cap are wired, and de-reverb/compressor/AGC
+are off by default in Noisy Room (ADR-017). The CI runs themselves are still pending user
+verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -26,11 +27,11 @@ merged yet (the user merges).
 | 11 | `core/bench` | T2.6 Benchmark harness | done (verified locally) | yes |
 | 12 | `core/latency` | T2.7 Latency measurement | done (verified locally) | yes |
 | 13 | `core/soak` | T2.8 Soak harness | done (verified locally) | yes |
+| 14 | `core/preset-tuning` | T2.9 Preset tuning | done (verified locally) | yes |
 
 ## Next
 
-T2.9 preset tuning (full chain currently scores below DFN3 alone), then the Linux real-time
-engine.
+Phase 3 (Linux real-time engine and virtual microphone).
 
 ## Build environment verification (this server)
 

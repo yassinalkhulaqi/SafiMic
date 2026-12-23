@@ -21,13 +21,15 @@ use safimic_dfn::DeepFilterNet;
 /// Creates the denoiser selected by `config`, falling back to RNNoise if DeepFilterNet fails.
 pub fn make_denoiser(config: &DenoiseConfig) -> Box<dyn Denoiser> {
     match config.engine {
-        DenoiseEngine::DeepFilterNet => match DeepFilterNet::new() {
-            Ok(d) => Box::new(d),
-            Err(e) => {
-                eprintln!("warning: {e}; falling back to RNNoise");
-                Box::new(RnnNoise::new())
+        DenoiseEngine::DeepFilterNet => {
+            match DeepFilterNet::with_attenuation(config.attenuation_db) {
+                Ok(d) => Box::new(d),
+                Err(e) => {
+                    eprintln!("warning: {e}; falling back to RNNoise");
+                    Box::new(RnnNoise::new())
+                }
             }
-        },
+        }
         DenoiseEngine::RnnNoise => Box::new(RnnNoise::new()),
     }
 }

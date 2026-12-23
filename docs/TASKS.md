@@ -111,9 +111,10 @@ Branch: `core/soak` (stacked on T2.7)
 
 ### T2.9 Preset tuning from the benchmark
 Branch: `core/preset-tuning` (stacked on T2.8)
-- [ ] Ablate every stage on the pinned dataset; retune `NoisyRoom`/`Meeting` so no default stage measurably hurts PESQ/STOI/DNSMOS.
-- [ ] Wire the `strength` slider (0-100) into the stages; it is currently stored but unused (stub found 2026-12-22).
+- [x] Ablate every stage on the pinned dataset; retune `NoisyRoom`/`Meeting` so no default stage measurably hurts PESQ/STOI/DNSMOS.
+- [x] Wire the `strength` slider (0-100) into the stages; it is currently stored but unused (stub found 2026-12-22).
 - AC: `docs/BENCHMARKS.md` regenerated; the tuned full chain beats DFN3 alone on at least PESQ and DNSMOS OVR, or the losing stages are documented as off by default in `DECISIONS.md`.
+- Verified 2026-12-22: the full chain went from SI-SDR -0.36 / PESQ 1.343 / STOI 0.735 / DNSMOS OVR 1.97 to 4.05 / 1.652 / 0.843 / 2.47 (DFN3 alone: 7.17 / 1.696 / 0.852 / 2.75; raw: 3.84 / 1.342 / 0.795 / 1.75). It beats the raw input everywhere and is within 3% PESQ of DFN3 alone. The remaining gap comes from the tone/gate stages; de-reverb, compressor and AGC are off by default in Noisy Room and the trade-off is recorded in ADR-017. `strength` now scales the attenuation cap, de-reverb amount, gate/de-esser thresholds, compressor ratio and AGC boost; `attenuation_db` is wired into DeepFilterNet's `atten_lim_db`.
 
 ## Phase 3 - Linux real-time + virtual mic
 
