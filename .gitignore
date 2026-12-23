@@ -45,6 +45,6 @@ __pycache__/
 desktop/src-tauri/gen/
 
 # Test output
-desktop/ui/test-results/
-desktop/ui/playwright-report/
+desktop/uitest/test-results/
+desktop/uitest/playwright-report/
 android/.kotlin/

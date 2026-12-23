@@ -12,7 +12,7 @@ export default defineConfig({
     viewport: { width: 1100, height: 900 },
   },
   webServer: {
-    command: "python3 -m http.server 8765 --bind 127.0.0.1",
+    command: "python3 -m http.server 8765 --bind 127.0.0.1 --directory ../ui",
     url: "http://127.0.0.1:8765/index.html",
     reuseExistingServer: true,
   },
