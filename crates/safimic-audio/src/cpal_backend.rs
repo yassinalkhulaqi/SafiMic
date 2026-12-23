@@ -133,20 +133,13 @@ impl Backend for CpalBackend {
         let input_default = input
             .default_input_config()
             .map_err(|e| Error::Device(format!("input config: {e}")))?;
-        let input_supported = if input_default.sample_rate().0 == sample_rate {
-            input_default
-        } else {
+        let input_supported = pick_input_config(
+            input_default,
             input
                 .supported_input_configs()
-                .map_err(|e| Error::Device(format!("input configs: {e}")))?
-                .find(|c| c.min_sample_rate().0 <= sample_rate && sample_rate <= c.max_sample_rate().0)
-                .map(|c| c.with_sample_rate(cpal::SampleRate(sample_rate)))
-                .ok_or_else(|| {
-                    Error::Device(format!(
-                        "the input device cannot run at {sample_rate} Hz (the output rate);                          change the output device or its sample rate"
-                    ))
-                })?
-        };
+                .map_err(|e| Error::Device(format!("input configs: {e}")))?,
+            sample_rate,
+        )?;
         let input_config = StreamConfig {
             channels: input_supported.channels(),
             sample_rate: input_supported.sample_rate(),

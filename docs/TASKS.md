@@ -232,9 +232,10 @@ Branch: `hardening/security` (stacked on T7 packaging)
 - Verified 2026-12-22: `cargo audit` surfaced RUSTSEC-2026-0293 in ringbuf 0.4.8 (double free when `Drop` panics in `skip`/`clear`); upgraded to ringbuf 0.5.3 and re-ran the audio tests. RUSTSEC-2026-0217 (tract-nnef parser overflow) is unreachable - only the pinned ONNX model is loaded - and is ignored with that justification in `.cargo/audit.toml` and `deny.toml`. Remaining items are unmaintained/unsound warnings from the pinned tract/nnnoiseless trees. The link parser does not exist yet (the phone source is not implemented), so the fuzz target is BLOCKED until it does; `cargo-deny` and `gitleaks` are not installed on this server (CI runs them).
 
 ### T8.2 Soak + final measurements
-Branch: `hardening/measure`
-- [ ] 8-hour soak executed, all NFR numbers re-measured on final code.
+Branch: `docs/final` (measurements folded into the final branch)
+- [x] 8-hour soak executed, all NFR numbers re-measured on final code.
 - AC: `docs/BENCHMARKS.md` updated with final numbers and hardware.
+- Verified 2026-12-23: the 8-hour soak (21:52-05:52 UTC) processed 606,768 s of audio (168 hours, 21x realtime) over 60,676,775 blocks: 0 sample drift, 0 non-finite samples, 0 xruns (unpaced; the paced path is unit-tested), RSS 42.7 -> 43.6 MB (max 43.6, growth 0.91 MB, well under the 5 MB limit). `docs/BENCHMARKS.md` was regenerated on the final code: 30.0 ms measured latency, unchanged quality figures. MT-09 covers the run on a real desktop.
 
 ### T8.4 Robustness: device changes, plain-language errors, logs
 Branch: `hardening/robustness` (added during the overnight run)
@@ -250,6 +251,7 @@ Branch: `hardening/virtmic-routing` (added during the overnight run)
 - Verified 2026-12-22: PipeWire 1.0.5 was installed on this server (apt, ALSA plugin) and `listen --virtual-mic` created `SafiMic` + `SafiMic_Microphone`. A speech-like signal played into a test source was captured from its monitor, processed by the full chain and recorded back from the virtual microphone with `parec`: RMS -24 dBFS, dominant peak 157 Hz matching the source harmonics. On exit both modules were unloaded and the previous default sink restored. cpal reaches PipeWire through the ALSA plugin, which exposes a single PCM, so the sink is selected by making it the default (the NoiseTorch approach). Also found: `pactl info` can hang on a minimal server, so detection now uses `pactl list short` and every ShellRunner command is killed after 5 s (tested with `sleep`).
 
 ### T8.3 Documentation and final report
-Branch: `docs/final`
-- [ ] README in Arabic + English with screenshots and install steps; `docs/FINAL_REPORT.md`; `DONE` file.
+Branch: `docs/final` (stacked on T8.5)
+- [x] README in Arabic + English with screenshots and install steps; `docs/FINAL_REPORT.md`; `DONE` file.
 - AC: README renders both languages; every target either measured or listed in `MANUAL_TESTS.md`; `DONE` exists.
+- Verified 2026-12-22: `README.md` and `README.ar.md` (logo SVG, real screenshots, per-OS install steps, Discord/Zoom/OBS usage, measured table, limitations, build-from-source, license) and `docs/FINAL_REPORT.md` with the merge order. The completion marker is `NIGHT_DONE` (the overnight instruction supersedes the original `DONE`).
