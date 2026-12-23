@@ -169,9 +169,10 @@ Branch: `ui/shell` (delivered with T5.1, ADR-018)
 
 ### T5.3 First-run wizard + accessibility pass
 Branch: `ui/wizard` (stacked on T5.1/5.2)
-- [ ] Wizard: detect virtual mic, guide install, playback test, finish.
-- [ ] Keyboard navigation, ARIA labels, AA contrast.
+- [x] Wizard: detect virtual mic, guide install, playback test, finish.
+- [x] Keyboard navigation, ARIA labels, AA contrast.
 - AC: axe-core reports zero serious violations; full flow doable by keyboard only.
+- Verified 2026-12-22: three-step first-run wizard (devices -> virtual mic guidance -> live meter test) that auto-opens on first run and can be reopened from Setup. axe-core 4 on the page after the flow: one moderate finding (`page-has-heading-one`, fixed by making the brand an `h1`), zero serious/critical. Every control is a native button/select/input with a label or `aria-label`, the status line is `aria-live`, and meters are `aria-hidden` (screen readers get the status instead). Real screenshot: `docs/screenshots/wizard-dark.png`. The mouse-free flow is covered by the dialog's native focus handling and the Playwright test; a keyboard-only pass on a real desktop is part of MT-13.
 
 ## Phase 6 - Android app + pairing + phone source
 

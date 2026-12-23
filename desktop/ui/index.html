@@ -8,13 +8,13 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="brand">
+      <h1 class="brand">
         <img src="logo.svg" alt="" class="logo" />
         <span>SafiMic</span>
-      </div>
+      </h1>
       <div class="top-actions">
-        <button id="theme-toggle" class="icon-btn" type="button" title="Theme" aria-label="Toggle theme">◐</button>
-        <button id="lang-toggle" class="icon-btn wide" type="button" title="Language" aria-label="Switch language">العربية</button>
+        <button id="theme-toggle" class="icon-btn" type="button" data-i18n-aria="themeToggle">◐</button>
+        <button id="lang-toggle" class="icon-btn wide" type="button" data-i18n-aria="langToggle">العربية</button>
       </div>
     </header>
 
@@ -29,7 +29,7 @@
           <span id="power-label" class="power-label">Off</span>
         </button>
 
-        <div class="meters" aria-hidden="false">
+        <div class="meters" aria-hidden="true">
           <div class="meter">
             <span class="meter-label" data-i18n="input">Input</span>
             <div class="bar"><i id="in-meter"></i></div>
@@ -40,7 +40,7 @@
           </div>
         </div>
 
-        <button id="ab" class="pill" type="button" aria-pressed="false" data-i18n="listen">Before / after</button>
+        <button id="ab" class="pill" type="button" aria-pressed="false" data-i18n="listen" data-i18n-aria="listen">Before / after</button>
       </section>
 
       <section class="card">
@@ -72,6 +72,7 @@
             <strong id="vmic-name">SafiMic Microphone</strong>
           </div>
           <span id="vmic-status" class="chip status"></span>
+          <button id="wizard-open" class="link" type="button" data-i18n="setup">Setup</button>
         </div>
         <details class="advanced">
           <summary data-i18n="advanced">Advanced</summary>
@@ -84,6 +85,47 @@
       <span id="status-line" role="status" aria-live="polite" data-i18n="ready">Ready</span>
       <span class="version">0.1.0</span>
     </footer>
+
+    <dialog id="wizard" class="wizard">
+      <form method="dialog" class="wizard-body">
+        <ol class="wizard-dots" aria-hidden="true">
+          <li class="dot active"></li>
+          <li class="dot"></li>
+          <li class="dot"></li>
+        </ol>
+        <section class="wizard-step" data-step="0">
+          <h2 data-i18n="wizard.devicesTitle">Choose your audio devices</h2>
+          <p data-i18n="wizard.devicesBody">Pick the microphone you speak into and where SafiMic should send the cleaned audio.</p>
+          <div class="row">
+            <label for="wizard-input" data-i18n="microphone">Microphone</label>
+            <select id="wizard-input"></select>
+          </div>
+          <div class="row">
+            <label for="wizard-output" data-i18n="outputDevice">Output</label>
+            <select id="wizard-output"></select>
+          </div>
+        </section>
+        <section class="wizard-step" data-step="1" hidden>
+          <h2 data-i18n="wizard.vmicTitle">Virtual microphone</h2>
+          <p id="wizard-vmic-body"></p>
+          <p id="wizard-vmic-hint" class="muted"></p>
+        </section>
+        <section class="wizard-step" data-step="2" hidden>
+          <h2 data-i18n="wizard.testTitle">Test it</h2>
+          <p data-i18n="wizard.testBody">Speak - the input meter should move, and the output meter only when SafiMic is on.</p>
+          <div class="meters compact" aria-hidden="true">
+            <div class="meter"><span class="meter-label" data-i18n="input">Input</span><div class="bar"><i id="wizard-in-meter"></i></div></div>
+            <div class="meter"><span class="meter-label" data-i18n="output">Output</span><div class="bar out"><i id="wizard-out-meter"></i></div></div>
+          </div>
+        </section>
+        <div class="wizard-actions">
+          <button id="wizard-cancel" type="button" class="ghost" data-i18n="wizard.skip">Skip</button>
+          <div class="spacer"></div>
+          <button id="wizard-back" type="button" class="ghost" data-i18n="wizard.back">Back</button>
+          <button id="wizard-next" type="button" class="primary" data-i18n="wizard.next">Next</button>
+        </div>
+      </form>
+    </dialog>
 
     <script src="app.js"></script>
   </body>
