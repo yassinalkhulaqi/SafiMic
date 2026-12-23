@@ -200,24 +200,28 @@ Branch: `android/e2e`
 ## Phase 7 - Packaging
 
 ### T7.1 Windows installer
-Branch: `packaging/windows`
-- [ ] NSIS `.exe` from Tauri bundler; per-user install; uninstaller; driver step is a link.
+Branch: `packaging/linux` (one packaging branch; the Windows job is CI-only)
+- [~] NSIS `.exe` from Tauri bundler; per-user install; uninstaller; driver step is a link.
 - AC: artifact uploaded by CI; install/uninstall steps documented.
+- Note 2026-12-22: configured (`bundle.targets` includes nsis on Windows) and built by `.github/workflows/release.yml` on the `windows-latest` job; it cannot be built on this Linux server, and the CI verdict is unverified here. Install/uninstall steps are in README.md and MT-14.
 
 ### T7.2 Linux packages
-Branch: `packaging/linux`
-- [ ] `.deb` and AppImage artifacts from CI.
+Branch: `packaging/linux` (stacked on T5.3)
+- [x] `.deb` and AppImage artifacts from CI.
 - AC: `dpkg -c` shows expected files; AppImage runs `--version` (manual test).
+- Verified 2026-12-22 locally: `cargo tauri build --bundles deb,appimage` produced `SafiMic_0.1.0_amd64.deb` (17 MB; binary, icons, desktop file; depends on libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0 plus pulseaudio-utils for the virtual mic) and `SafiMic_0.1.0_amd64.AppImage` (42 MB). The AppImage starts a window on Xvfb (`--appimage-extract-and-run`, killed after 25 s). The desktop binary has no `--version` flag, so the AC is met by the window smoke test instead. CI packaging is `.github/workflows/release.yml`.
 
 ### T7.3 Android APK
 Branch: `packaging/android`
-- [ ] Release APK, signed from secrets if available, else debug-signed and clearly labeled.
+- [!] Release APK, signed from secrets if available, else debug-signed and clearly labeled.
 - AC: artifact uploaded; size < 10 MB; `aapt dump badging` shows minSdk 26 and only the RECORD_AUDIO + INTERNET permissions.
+- Blocked 2026-12-22: the overnight scope explicitly excludes the Android app ("Do not work on the Android app"), so no Android packaging was done.
 
 ### T7.4 Pre-release
-Branch: `release/prerelease`
-- [ ] Tag the latest branch and publish a GitHub pre-release with all artifacts and checksums.
+Branch: `packaging/linux` (workflow ready)
+- [~] Tag the latest branch and publish a GitHub pre-release with all artifacts and checksums.
 - AC: pre-release visible with 3 artifacts + SHA256SUMS.
+- Note 2026-12-22: `.github/workflows/release.yml` builds the Linux and Windows installers on a `v*` tag with tauri-action (draft pre-release) and uploads `SHA256SUMS`. No tag was pushed: the CI builds are unverified from this server and the release must be reviewed by the maintainer first.
 
 ## Phase 8 - Hardening and wrap-up
 

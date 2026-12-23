@@ -4,12 +4,12 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 5 complete through `ui/wizard` (T5.3): the Tauri desktop app has one main screen
-(power, devices, strength, meters, before/after, presets, stage toggles, EN/AR with RTL,
-dark/light), a tray menu, persisted settings and a three-step first-run wizard. Screenshots
-came from the running app (`docs/screenshots/`); axe-core reports no serious violations.
-Hearing it needs a real desktop. The CI runs themselves are still pending user verification.
-Nothing is merged yet (the user merges).
+Phase 7 in progress on `packaging/linux` (T7.2): the desktop bundles build locally -
+`SafiMic_0.1.0_amd64.deb` (17 MB) and `SafiMic_0.1.0_amd64.AppImage` (42 MB, started on Xvfb).
+`.github/workflows/release.yml` builds the Linux and Windows installers on a `v*` tag,
+publishes a draft pre-release and uploads `SHA256SUMS`. The Windows `.exe` and the pre-release
+itself are CI-only and unverified from this server; no tag was pushed. The CI runs themselves
+are still pending user verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -36,10 +36,11 @@ Nothing is merged yet (the user merges).
 | 19 | `windows/virtmic` | T4.2 Windows virtual mic | done (logic verified locally) | yes |
 | 20 | `ui/shell` | T5.1 shell + T5.2 i18n | done (verified locally) | yes |
 | 21 | `ui/wizard` | T5.3 wizard + a11y | done (verified locally) | yes |
+| 22 | `packaging/linux` | T7 packaging | deb/AppImage done; Windows/pre-release CI-only | yes |
 
 ## Next
 
-Packaging (T7), then the README and the final report.
+Hardening (T8) and the README, then the final report.
 
 ## Build environment verification (this server)
 

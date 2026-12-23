@@ -1,0 +1,73 @@
+name: Release
+
+# Builds the desktop installers on a version tag and publishes a pre-release
+# with SHA256 checksums. Run manually (workflow_dispatch) to build without
+# publishing. Tags are pushed by the maintainer, never by the agent.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  installers:
+    name: installers (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop/src-tauri
+          # On a tag, create/update the pre-release; on manual runs, just build.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('SafiMic {0}', github.ref_name) || '' }}
+          releaseBody: |
+            Desktop installers built by GitHub Actions from the tagged commit.
+            Download the file for your OS, verify it against SHA256SUMS, and
+            install. The Android app is not part of this release.
+          releaseDraft: true
+          prerelease: true
+          args: --target ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}
+
+  checksums:
+    name: SHA256SUMS
+    needs: installers
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - name: Download the release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ github.ref_name }}" --repo "${{ github.repository }}" --dir assets --clobber || true
+          ls -la assets
+          cd assets && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Attach the checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" assets/SHA256SUMS --repo "${{ github.repository }}" --clobber
