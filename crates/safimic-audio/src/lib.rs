@@ -14,6 +14,7 @@
 pub mod callbacks;
 pub mod engine;
 pub mod fake;
+pub mod virtual_device;
 
 #[cfg(target_os = "linux")]
 pub mod pipewire;

@@ -121,3 +121,17 @@ Setup: laptop with a built-in mic and headphones (no echo cancellation yet, ADR-
 Expected: no capture overflows and no playback underruns after the first 2-3 blocks (warm-up);
 the voice is clean and there is no audible echo or crackle; Ctrl+C exits cleanly.
 4. Repeat with `--engine rnn-noise`. Expected: lighter CPU, a bit more residual noise.
+
+## MT-14 - Windows live path and virtual microphone
+
+Setup: Windows 10/11 x64, a microphone, headphones, and Virtual Audio Driver (or VB-CABLE)
+installed from the official source.
+
+1. `safimic-cli devices` - note the input and output endpoint names.
+2. `safimic-cli virtual-device` - must detect the driver and print which endpoint applications
+   should record from.
+3. `safimic-cli listen --input "<microphone>" --output "<virtual speaker>"`, then pick the
+   virtual microphone in Discord/Zoom/OBS and talk.
+Expected: the remote side hears the cleaned voice; the stats show no capture overflows and no
+playback underruns after warm-up; Ctrl+C exits cleanly.
+4. Repeat with `--engine rnn-noise`; compare CPU in the task manager.

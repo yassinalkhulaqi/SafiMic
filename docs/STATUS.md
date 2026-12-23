@@ -4,10 +4,11 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 4 in progress on `windows/rt-engine` (T4.1): the Windows audio path needs no extra code - the
-cpal backend from T3.1 selects WASAPI on Windows and the CI windows job builds and tests it.
-Real-device runtime is MT-14. Real hardware is absent on this server. The CI runs themselves are
-still pending user verification. Nothing is merged yet (the user merges).
+Phase 4 in progress on `windows/virtmic` (T4.2): virtual audio driver detection (Virtual Audio
+Driver, VB-CABLE, Voicemeeter), endpoint pairing and installer hints, exposed by
+`safimic-cli virtual-device`. The matching logic is unit-tested here; installing the signed
+driver and hearing the result on Windows is MT-14. Real hardware is absent on this server. The
+CI runs themselves are still pending user verification. Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -31,10 +32,11 @@ still pending user verification. Nothing is merged yet (the user merges).
 | 16 | `linux/virtmic` | T3.2 PipeWire virtual mic | done (verified locally) | yes |
 | 17 | `linux/app` | T3.3 Linux app loop | done (verified locally) | yes |
 | 18 | `windows/rt-engine` | T4.1 Windows engine | done (no code; CI build) | yes |
+| 19 | `windows/virtmic` | T4.2 Windows virtual mic | done (logic verified locally) | yes |
 
 ## Next
 
-T4.2 Windows virtual-mic detection, then the desktop UI.
+The desktop UI (Phase 5).
 
 ## Build environment verification (this server)
 
