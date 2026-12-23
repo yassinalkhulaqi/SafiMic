@@ -233,9 +233,9 @@ Branch: `hardening/security` (stacked on T7 packaging)
 
 ### T8.2 Soak + final measurements
 Branch: `docs/final` (measurements folded into the final branch)
-- [~] 8-hour soak executed, all NFR numbers re-measured on final code.
+- [x] 8-hour soak executed, all NFR numbers re-measured on final code.
 - AC: `docs/BENCHMARKS.md` updated with final numbers and hardware.
-- Progress 2026-12-22: `docs/BENCHMARKS.md` regenerated on the final code (same figures as before the hardening; 30.0 ms measured latency, 11.7x realtime on this server). The 8-hour soak was started at 21:52 UTC and its result is appended when it completes; MT-09 covers the run on a real desktop.
+- Verified 2026-12-23: the 8-hour soak (21:52-05:52 UTC) processed 606,768 s of audio (168 hours, 21x realtime) over 60,676,775 blocks: 0 sample drift, 0 non-finite samples, 0 xruns (unpaced; the paced path is unit-tested), RSS 42.7 -> 43.6 MB (max 43.6, growth 0.91 MB, well under the 5 MB limit). `docs/BENCHMARKS.md` was regenerated on the final code: 30.0 ms measured latency, unchanged quality figures. MT-09 covers the run on a real desktop.
 
 ### T8.4 Robustness: device changes, plain-language errors, logs
 Branch: `hardening/robustness` (added during the overnight run)

@@ -4,10 +4,10 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 8 in progress on `docs/final`: `README.md`/`README.ar.md` and `docs/FINAL_REPORT.md` are
-written, the final benchmark figures are regenerated, and the 8-hour soak (started 21:52 UTC)
-is running - its result is appended when it finishes. The CI runs themselves are still pending
-user verification. Nothing is merged yet (the user merges).
+Phase 8 complete on `docs/final`: `README.md`/`README.ar.md`, `docs/FINAL_REPORT.md`, the final
+benchmark figures and the 8-hour soak (168 hours of audio, 0 drift, 0 non-finite, RSS growth
+0.91 MB). The CI runs themselves are still pending user verification. Nothing is merged yet
+(the user merges).
 
 ## Branch order (stacked)
 
@@ -38,7 +38,7 @@ user verification. Nothing is merged yet (the user merges).
 | 23 | `hardening/security` | T8.1 Security | done (fuzz blocked) | yes |
 | 24 | `hardening/robustness` | T8.4 Robustness | done (verified locally) | yes |
 | 25 | `hardening/virtmic-routing` | T8.5 PipeWire E2E | done (verified locally) | yes |
-| 26 | `docs/final` | T8.2/T8.3 docs + report | measurements done; 8 h soak running | yes |
+| 26 | `docs/final` | T8.2/T8.3 docs + report | done (verified locally) | yes |
 
 ## Next
 

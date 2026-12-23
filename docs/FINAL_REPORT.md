@@ -14,8 +14,8 @@ installed to test the virtual microphone, and everything audible stays a manual 
 - **Latency**: measured by cross-correlation through each chain: 10.0 ms (RNNoise), 30.0 ms (DFN3),
   30.0 ms (tuned full chain) - all inside the 40 ms local budget.
 - **Soak**: 1-hour run processed 11.7 hours of audio with zero drift, zero non-finite samples and no
-  RSS growth (43.0 MB peak from 42.3 MB). An 8-hour run was started at 21:52 UTC; its result is
-  recorded below when it finishes (the 8-hour run is also MT-09).
+  RSS growth (43.0 MB peak from 42.3 MB). The 8-hour run (21:52-05:52 UTC) processed 168 hours of
+  audio (21x realtime): 0 drift, 0 non-finite samples, RSS 42.7 -> 43.6 MB (+0.91 MB).
 - **Real-time engine** (`safimic-audio`): cpal capture/playback, lock-free rings, xrun counters,
   device-error recovery, graceful shutdown, fake device for tests; the audio callbacks are proven
   allocation-free by a counting-allocator test.
