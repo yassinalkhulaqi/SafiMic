@@ -135,3 +135,14 @@ installed from the official source.
 Expected: the remote side hears the cleaned voice; the stats show no capture overflows and no
 playback underruns after warm-up; Ctrl+C exits cleanly.
 4. Repeat with `--engine rnn-noise`; compare CPU in the task manager.
+
+## MT-15 - Device unplug and sample-rate changes
+
+1. Start `safimic-cli listen` (or the desktop app) with a USB microphone.
+2. Unplug the microphone while it runs. Expected: within ~2 s the engine restarts (desktop
+   log: "audio device lost; restarting the engine"), the UI shows a plain-language message,
+   and plugging it back in resumes audio after pressing power again.
+3. Set the system output to 44.1 kHz while the app runs. Expected: no pitch shift; if the
+   input cannot follow the playback rate you get "This device cannot run at the required
+   sample rate" instead of garbled audio.
+4. Check `~/.config/io.safimic.desktop/safimic.log` for the lifecycle lines.

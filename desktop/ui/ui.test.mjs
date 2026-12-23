@@ -18,9 +18,9 @@ const CONFIG = {
   limiter: { enabled: true, ceiling_db: -1 },
 };
 
-async function mockBridge(page, { firstRun = false } = {}) {
+async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
   await page.addInitScript(
-    ({ config, firstRun }) => {
+    ({ config, firstRun, failStart }) => {
       window.__running = false;
       window.__saved = [];
       window.__TAURI__ = {
@@ -44,6 +44,7 @@ async function mockBridge(page, { firstRun = false } = {}) {
               case "engine_status":
                 return { running: window.__running, stats: {}, in_peak: 0.2, out_peak: 0.1, mode: 0 };
               case "start_engine":
+                if (failStart) throw "no default input device";
                 window.__running = true;
                 return null;
               case "stop_engine":
@@ -66,7 +67,7 @@ async function mockBridge(page, { firstRun = false } = {}) {
         event: { listen: async () => () => {} },
       };
     },
-    { config: CONFIG, firstRun }
+    { config: CONFIG, firstRun, failStart }
   );
 }
 
@@ -107,6 +108,13 @@ test("theme toggle switches to the light theme", async ({ page }) => {
   await page.reload();
   await page.click("#theme-toggle");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("technical engine errors are shown in plain language", async ({ page }) => {
+  await mockBridge(page, { failStart: true });
+  await page.reload();
+  await page.click("#power");
+  await expect(page.locator("#status-line")).toContainText("No microphone found");
 });
 
 test("first run opens the wizard", async ({ page }) => {
