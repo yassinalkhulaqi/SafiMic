@@ -482,6 +482,9 @@ async function togglePhoneUsb() {
 async function newPairing() {
   try {
     renderPhone(await invoke("phone_new_pairing"));
+    // The new pairing restarts the link server, so a running engine must be
+    // restarted too or it would keep reading from the old server's buffer.
+    await restartIfRunning();
   } catch (err) {
     setStatus(friendlyError(err), "error");
   }
