@@ -6,19 +6,25 @@
 
 <p align="center">Make a cheap microphone sound clear - and use the result in any app.</p>
 
-SafiMic is a free, open-source microphone cleaner for Windows and Linux. It captures your
-microphone, removes noise with a neural network (DeepFilterNet3, with RNNoise as a light
-fallback), runs an optional DSP chain (high-pass, gate, EQ, de-esser, compressor, AGC,
-limiter, de-reverb) and exposes the result as a **virtual microphone** that Discord, Zoom,
-OBS, browsers and games can record from.
+SafiMic is a free, open-source microphone cleaner for Windows, Linux and Android. It captures
+your microphone - the computer's or your phone's - removes noise with a neural network
+(DeepFilterNet3, with RNNoise as a light fallback), runs an optional DSP chain (high-pass,
+gate, EQ, de-esser, compressor, AGC, limiter, de-reverb) and exposes the result as a
+**virtual microphone** that Discord, Zoom, OBS, browsers and games can record from.
 
-No cloud, no account, no telemetry: everything runs on your machine.
+The **Android app** turns your phone into a wireless microphone: it streams the phone's mic to
+the desktop over Wi-Fi (or USB), encrypted and paired by QR code, and the desktop treats it as
+a normal input source.
+
+No cloud, no account, no telemetry: everything runs on your machine and your local network.
 
 | English, dark | English, light | Arabic (RTL) |
 |---|---|---|
 | ![Main screen, dark](docs/screenshots/main-dark.png) | ![Main screen, light](docs/screenshots/main-light.png) | ![Main screen, Arabic](docs/screenshots/main-arabic.png) |
 
-![First-run wizard](docs/screenshots/wizard-dark.png)
+| First-run wizard | Phone source (pairing) |
+|---|---|
+| ![First-run wizard](docs/screenshots/wizard-dark.png) | ![Phone pairing panel](docs/screenshots/phone-pairing.png) |
 
 ## What it does
 
@@ -31,8 +37,11 @@ No cloud, no account, no telemetry: everything runs on your machine.
   driver).
 - **English and Arabic** (full RTL layout), dark and light themes, system tray, first-run
   wizard.
-- **Modular input layer**: the engine's `Backend` trait is where a phone source can be added
-  later.
+- **Phone as a microphone**: the Android app streams the phone mic over Wi-Fi or USB; pairing
+  is a QR scan, the link is TLS-encrypted and token-authenticated, and the phone reconnects by
+  itself. The Android app speaks English and Arabic too.
+- **Modular input layer**: the engine's `Backend` trait feeds either a local device or the
+  phone link, so the DSP and the virtual mic never change.
 
 ## Measured results
 
@@ -47,8 +56,17 @@ degradations - keyboard, fan, street, babble, reverb - at 5 dB SNR; objective me
 | Full chain (DFN3 + DSP) | 4.05 | 1.652 | 0.843 | 2.47 | 30.0 |
 
 Higher is better. Latency is the measured algorithmic delay (cross-correlated through the
-chain), without device buffers; the local-mic budget is 40 ms. A 1-hour soak processed 11.7 hours
-of audio with zero drift, zero non-finite samples and no memory growth.
+chain), without device buffers; the local-mic budget is 40 ms. **CPU**: the full Noisy Room
+chain ran at **5.51x realtime** in a 7 s unpaced release soak on this 2-thread AMD EPYC 7763
+VM, i.e. about **18% of one core** (9% of a core pair); the 8-hour run sustained 21x (~4.8%
+of one core). A 1-hour soak processed 11.7 hours of audio with zero drift, zero non-finite
+samples and no memory growth.
+
+Phone link (localhost measurement, `cargo test -p safimic-net --test latency`): the jitter
+buffer adds a median of **0.37 ms** (p95 0.42 ms) at steady state - it only builds a cushion
+(60 ms target, 200 ms cap) when Wi-Fi jitter actually causes underruns. The phone budget of
+120 ms therefore goes to the Wi-Fi round trip (measured on a real phone: MT-17) plus the 30 ms
+DSP. The Android release APK is **0.29 MB**.
 
 ## Download and install
 
@@ -75,6 +93,28 @@ microphone, install a signed virtual audio driver first:
 
 Then reboot and open SafiMic; the wizard detects the driver.
 
+### Android (8.0+, `minSdk 26`)
+
+Download `SafiMic-<tag>.apk` from the same release and install it
+(`adb install -r SafiMic-<tag>.apk`, or open the file on the phone and allow installs from
+that app). Releases without signing secrets are **debug-signed** - Android will show that in
+the installer; it still installs and works. The app asks for the microphone, camera (only for
+the QR scan) and notification permissions.
+
+## Pair your phone
+
+1. On the desktop, press power (or not - the link runs independently), choose **Phone** as
+   the source and keep the QR code visible.
+2. Install the SafiMic Android app, open it, press **Scan QR code** and point it at the code
+   (or paste the link under "Enter code"). The QR contains the desktop address, the
+   certificate fingerprint and a one-time pairing token.
+3. The phone shows **Connected** and its level meter, the desktop lists the phone name.
+   Speak: the audio arrives in the DSP chain and out through the virtual mic.
+4. The phone reconnects automatically after Wi-Fi drops. Press **New code** on the desktop
+   to invalidate an old pairing (the phone must scan again).
+5. USB instead of Wi-Fi: enable USB debugging, plug the cable, press **USB cable** on the
+   desktop (it runs `adb reverse`) and switch the phone app to USB mode.
+
 ## Use it with Discord, Zoom or OBS
 
 1. Start SafiMic and press the big power button.
@@ -88,15 +128,23 @@ headphones: there is no echo cancellation yet (by design, v1).
 ## Build from source
 
 Requirements: Rust 1.87+, and on Linux `libwebkit2gtk-4.1-dev`, `libasound2-dev`,
-`libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`.
+`libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`. For the Android app: JDK 17,
+Android SDK 35 and Gradle 8.11 (the committed wrapper downloads it).
 
 ```sh
 git clone https://github.com/yassinalkhulaqi/SafiMic
 cd SafiMic
 cargo build --release -p safimic-cli     # the engine CLI
 cargo tauri build --bundles deb,appimage # the desktop app (from desktop/src-tauri)
-cargo test --workspace                   # tests
+cargo test --workspace                   # Rust tests
+
+cd desktop/uitest && npm install && npm test   # UI tests (Playwright)
+
+cd android && ./gradlew :app:assembleRelease   # the Android app
 ```
+
+The Android release is signed with the debug key unless `SAFIMIC_KEYSTORE`,
+`SAFIMIC_KEYSTORE_PASSWORD`, `SAFIMIC_KEY_ALIAS` and `SAFIMIC_KEY_PASSWORD` are set.
 
 Useful CLI commands:
 
@@ -112,14 +160,30 @@ safimic-cli soak --hours 1                            # stability run
 ## Limitations
 
 - **No echo cancellation**: use headphones when monitoring through speakers.
-- **Phone as a microphone is not implemented yet**; the audio input layer is a trait so it can
-  be added without touching the DSP.
+- **Phone link**: raw 16-bit PCM over TLS (no Opus yet), so it uses ~768 kbit/s - fine on Wi-Fi
+  and USB, not meant for mobile data. Wi-Fi latency on a real phone is a manual test
+  (MT-17); the in-process measurement covers only the buffering.
+- **Android app**: the release APK is debug-signed unless signing secrets are configured;
+  it is built and linted but not run on a physical phone here (MT-16).
 - **Objective metrics only**: PESQ/STOI/DNSMOS are proxies; how it sounds with your mic and
   ears still needs a listening test (see `docs/MANUAL_TESTS.md`).
 - The full DSP chain scores slightly below DeepFilterNet3 alone on the objective set; the
   presets keep the losing stages off by default (see `docs/DECISIONS.md`, ADR-017).
 - Windows virtual audio needs a third-party signed driver; SafiMic does not ship one.
-- The Android app is not part of this release.
+
+## Security notes
+
+- The phone link is TLS 1.2/1.3 with a self-signed desktop certificate **pinned** by
+  fingerprint (delivered in the QR code) and a 32-byte random token checked in constant time;
+  no CA, no cloud, no accounts. An attacker on the LAN cannot impersonate the desktop without
+  the pinned certificate, nor stream audio without the token.
+- The pairing token and the TLS key live in the user's config directory (`phone-pairing.json`,
+  `phone-identity.key`, mode 0600). Anyone who can read them can connect - they are user
+  secrets, like an SSH key.
+- The Android app requests microphone, camera (QR only), foreground-service, notification and
+  wake-lock permissions; it has no analytics and no network code other than the link.
+- The desktop listens on all interfaces on port 47820 by default; the token is the access
+  control. Change the port in the config if you need to.
 
 ## License
 

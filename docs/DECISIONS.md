@@ -228,3 +228,16 @@ against the 10 MB target; `lintDebug`/`lintRelease` pass with warnings only; 9 J
 cover the pairing parser, wire helpers, level math and the resampler.
 Consequences: the UI is plain but fast and small; adding Compose later would be a rewrite.
 The zxing scanner brings a camera permission that is only used for pairing.
+
+## ADR-021 - Serialize the CPU-sensitive soak unit tests
+2026-12-23 - Accepted
+Context: `soak::tests::short_soak_is_stable` and `paced_soak_counts_no_xruns_on_a_light_chain`
+measure wall-clock speed and real-time deadline misses. In an unoptimized `cargo test` build on a
+2-core VM, running test binaries in parallel makes the DSP miss its deadline even though the
+correctness criteria (zero drift, zero non-finite, bounded RSS) hold. Weakening or removing these
+assertions would hide real regressions.
+Decision: keep every assertion unchanged and run the suite with `-- --test-threads=1` in
+`.github/workflows/ci.yml` and `scripts/verify_done.sh`. The three-attempt retry in `soak.rs`
+covers transient host jitter without accepting a slow or xrun-producing chain.
+Consequences: the full workspace suite takes ~90 s instead of ~40 s on 2 cores, and the timing
+verdict is meaningful on small runners.

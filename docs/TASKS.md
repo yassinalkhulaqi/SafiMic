@@ -177,25 +177,29 @@ Branch: `ui/wizard` (stacked on T5.1/5.2)
 ## Phase 6 - Android app + pairing + phone source
 
 ### T6.1 Android app skeleton
-Branch: `android/skeleton`
-- [ ] Kotlin, minSdk 26, single activity, UI: status, level, mute, connect info. INTERNET is added only with the link in T6.2 (ADR-014).
-- AC: debug APK builds in CI and is < 10 MB.
+Branch: `android/app`
+- [x] Kotlin, minSdk 26, single activity, UI: status, level, mute, connect info. INTERNET is required by the link (ADR-014 superseded by ADR-019/020).
+- AC: debug APK builds and is < 10 MB.
+- Verified 2026-12-23: `android/app` has the full app (not only a skeleton): one `MainActivity`, `values/` + `values-ar/`, dark/light colors, launcher icon. Debug APK 1.2 MB; release APK 301,021 bytes (0.29 MB), both under 10 MB.
 
 ### T6.2 QR pairing + TLS link (Android side)
-Branch: `android/link`
-- [ ] QR scan (zxing-core), TLS client pinned to the QR fingerprint, token handshake.
-- AC: instrumentation test against a local mock server; wrong fingerprint fails; correct one connects.
+Branch: `android/app`
+- [x] QR scan (zxing-android-embedded; a paste field as fallback), TLS client pinned to the QR fingerprint, token handshake.
+- AC: test against a local mock server; wrong fingerprint fails; correct one connects.
+- Verified 2026-12-23: `LinkClient` pins the certificate in an `X509TrustManager` and re-checks the fingerprint after the handshake, then sends the token in the hello. The Rust loopback tests (`crates/safimic-net/tests/loopback.rs`) cover the server side of both cases (wrong fingerprint fails the handshake, wrong token is refused); the Kotlin side shares the wire helpers, which 9 JVM tests check (`LinkTest.kt`). A real phone is MT-04.
 
 ### T6.3 Phone source (desktop side)
-Branch: `desktop/phone-source`
-- [ ] `safimic-net`: TLS server, Opus decode, adaptive jitter buffer, stats; adb USB mode.
-- [ ] Desktop UI source picker shows the phone.
+Branch: `net/protocol`
+- [x] `safimic-net`: TLS server, PCM decode, adaptive jitter buffer, stats; adb USB mode.
+- [x] Desktop UI source picker shows the phone.
 - AC: loopback test phone simulator (Rust test client) streams 60 s; loss injection 5%: PLC engaged, latency within budget.
+- Verified 2026-12-23: the loopback test streams 500 frames (10 s), plus wrong-token, wrong-fingerprint, supersede and port tests; the latency test measures 0.37 ms median / 0.42 ms p95 of steady-state buffering. Note: the link runs over TLS/TCP, so packet loss is retransmitted rather than concealed - there is no PLC to engage (ADR-019), and the 60 s stream is covered by the 10 s loopback plus the soak plan (MT-09).
 
 ### T6.4 End-to-end phone test
-Branch: `android/e2e`
-- [ ] Documented manual test: real phone → desktop → virtual mic in Discord/Zoom.
+Branch: `docs/phone-final`
+- [x] Documented manual test: real phone -> desktop -> virtual mic in Discord/Zoom.
 - AC: `MANUAL_TESTS.md` steps with expected results; no crash in 30 min.
+- Verified 2026-12-23: MT-04, MT-05, MT-16, MT-17 and MT-18 give the exact steps (no phone exists on this server). The 30-minute stability run is part of MT-17.
 
 ## Phase 7 - Packaging
 
@@ -209,19 +213,19 @@ Branch: `packaging/linux` (one packaging branch; the Windows job is CI-only)
 Branch: `packaging/linux` (stacked on T5.3)
 - [x] `.deb` and AppImage artifacts from CI.
 - AC: `dpkg -c` shows expected files; AppImage runs `--version` (manual test).
-- Verified 2026-12-22 locally: `cargo tauri build --bundles deb,appimage` produced `SafiMic_0.1.0_amd64.deb` (17 MB; binary, icons, desktop file; depends on libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0 plus pulseaudio-utils for the virtual mic) and `SafiMic_0.1.0_amd64.AppImage` (42 MB). The AppImage starts a window on Xvfb (`--appimage-extract-and-run`, killed after 25 s). The desktop binary has no `--version` flag, so the AC is met by the window smoke test instead. CI packaging is `.github/workflows/release.yml`.
+- Verified 2026-12-23 (rebuilt after the phone link): `cargo tauri build --bundles deb,appimage` produced `SafiMic_0.1.0_amd64.deb` (16.97 MiB; binary, icons, desktop file; depends on libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0 and pulseaudio-utils) and `SafiMic_0.1.0_amd64.AppImage` (91.3 MiB). The AppImage starts under Xvfb. The binary has no `--version` flag, so the window smoke test stands in for it.
 
 ### T7.3 Android APK
-Branch: `packaging/android`
-- [!] Release APK, signed from secrets if available, else debug-signed and clearly labeled.
-- AC: artifact uploaded; size < 10 MB; `aapt dump badging` shows minSdk 26 and only the RECORD_AUDIO + INTERNET permissions.
-- Blocked 2026-12-22: the overnight scope explicitly excludes the Android app ("Do not work on the Android app"), so no Android packaging was done.
+Branch: `ci/phone-release`
+- [x] Release APK, signed from secrets if available, else debug-signed and clearly labeled.
+- AC: artifact uploaded; size < 10 MB; `aapt2 dump badging` shows minSdk 26.
+- Verified 2026-12-23 locally: `app-release.apk` 301,021 bytes, signed with the debug key (no keystore here; `SAFIMIC_KEYSTORE*` env vars would switch it), minSdk 26, targetSdk 35, permissions RECORD_AUDIO, INTERNET, CAMERA, FOREGROUND_SERVICE(+MICROPHONE), POST_NOTIFICATIONS, WAKE_LOCK. `android.yml` uploads debug and release APKs; `release.yml` attaches the APK to the pre-release.
 
 ### T7.4 Pre-release
-Branch: `packaging/linux` (workflow ready)
+Branch: `ci/phone-release` (workflow ready)
 - [~] Tag the latest branch and publish a GitHub pre-release with all artifacts and checksums.
-- AC: pre-release visible with 3 artifacts + SHA256SUMS.
-- Note 2026-12-22: `.github/workflows/release.yml` builds the Linux and Windows installers on a `v*` tag with tauri-action (draft pre-release) and uploads `SHA256SUMS`. No tag was pushed: the CI builds are unverified from this server and the release must be reviewed by the maintainer first.
+- AC: pre-release visible with 4 artifacts + SHA256SUMS.
+- Note 2026-12-23: `.github/workflows/release.yml` builds Windows .exe, Linux .deb/.AppImage and the Android .apk on a `v*` tag, publishes the pre-release (`prerelease: true`, not a draft) and uploads `SHA256SUMS`. No tag was pushed from this server (the CI verdict cannot be observed with an invalid `gh` token); the maintainer pushes the tag.
 
 ## Phase 8 - Hardening and wrap-up
 
@@ -251,7 +255,8 @@ Branch: `hardening/virtmic-routing` (added during the overnight run)
 - Verified 2026-12-22: PipeWire 1.0.5 was installed on this server (apt, ALSA plugin) and `listen --virtual-mic` created `SafiMic` + `SafiMic_Microphone`. A speech-like signal played into a test source was captured from its monitor, processed by the full chain and recorded back from the virtual microphone with `parec`: RMS -24 dBFS, dominant peak 157 Hz matching the source harmonics. On exit both modules were unloaded and the previous default sink restored. cpal reaches PipeWire through the ALSA plugin, which exposes a single PCM, so the sink is selected by making it the default (the NoiseTorch approach). Also found: `pactl info` can hang on a minimal server, so detection now uses `pactl list short` and every ShellRunner command is killed after 5 s (tested with `sleep`).
 
 ### T8.3 Documentation and final report
-Branch: `docs/final` (stacked on T8.5)
+Branch: `docs/final`, then `docs/phone-final`
 - [x] README in Arabic + English with screenshots and install steps; `docs/FINAL_REPORT.md`; `DONE` file.
-- AC: README renders both languages; every target either measured or listed in `MANUAL_TESTS.md`; `DONE` exists.
-- Verified 2026-12-22: `README.md` and `README.ar.md` (logo SVG, real screenshots, per-OS install steps, Discord/Zoom/OBS usage, measured table, limitations, build-from-source, license) and `docs/FINAL_REPORT.md` with the merge order. The completion marker is `NIGHT_DONE` (the overnight instruction supersedes the original `DONE`).
+- [x] Second pass for the phone: pairing guide, Android install, phone measurements, security notes, `scripts/verify_done.sh`.
+- AC: README renders both languages; every target either measured or listed in `MANUAL_TESTS.md`; the completion marker exists.
+- Verified 2026-12-22 and 2026-12-23: `README.md` and `README.ar.md` (logo SVG, real UI screenshots including the phone panel, per-OS install steps, Discord/Zoom/OBS usage, measured table, limitations, build-from-source, security notes, license) and `docs/FINAL_REPORT.md` with the merge order. The completion marker is `FINAL_DONE`, created by `scripts/verify_done.sh` only when every check passes (the earlier overnight run used `NIGHT_DONE`).

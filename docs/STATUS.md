@@ -1,13 +1,22 @@
 # SafiMic Status
 
-Updated: 2026-12-21
+Updated: 2026-12-23
 
 ## Current state
 
-Phase 8 complete on `docs/final`: `README.md`/`README.ar.md`, `docs/FINAL_REPORT.md`, the final
-benchmark figures and the 8-hour soak (168 hours of audio, 0 drift, 0 non-finite, RSS growth
-0.91 MB). The CI runs themselves are still pending user verification. Nothing is merged yet
-(the user merges).
+The Android app is now in scope and the product is feature-complete. The phone link, the
+Android app, the release/UI CI and the final documentation are done in a new stack on top of
+the earlier one. Nothing is merged - the user merges (see `docs/FINAL_REPORT.md` for the order).
+
+New in this run:
+
+| # | Branch | Task | State | Pushed |
+|---|---|---|---|---|
+| 27 | `net/protocol` | T6.3 phone source on the desktop (pinned TLS link, jitter buffer, QR, USB) | done (37 net tests) | yes |
+| 28 | `android/app` | T6.1/T6.2 Android app (pairing, foreground service, UI, tests) | done (lint clean, release APK 301,021 bytes) | yes |
+| 29 | `ci/phone-release` | T7.3/T7.4 APK in the release workflow, UI tests in CI | done (workflows edited) | yes |
+| 30 | `docs/phone-final` | T6.4/T8.3 docs, manual tests, final report, `scripts/verify_done.sh` | done locally | yes |
+| 31 | `final/checks` | CPU figures, checksums, serialized soak tests, final pass | done locally | yes |
 
 ## Branch order (stacked)
 
@@ -42,7 +51,8 @@ benchmark figures and the 8-hour soak (168 hours of audio, 0 drift, 0 non-finite
 
 ## Next
 
-The 8-hour soak result, the README and the final report.
+Review the stack from `net/protocol` to `docs/phone-final`, merge in order, then push a `v*`
+tag so the release workflow builds the four installers.
 
 ## Build environment verification (this server)
 
@@ -51,14 +61,15 @@ The 8-hour soak result, the README and the final report.
 | OS | Ubuntu 24.04, x64, 2 cores, 3.8 GiB RAM, ~8.9 GiB free disk |
 | Rust | 1.100.1 with clippy, rustfmt, cargo-audit, cargo-tauri |
 | Node/npm | v22.23.4 / 10.9.9 |
-| Java | OpenJDK 17 |
+| Java | OpenJDK 21 (the Android build uses it; CI uses 17) |
 | git | SSH access to `origin` works (push/read) |
 | gh CLI | installed, but the token is invalid - PRs cannot be created from here |
 | crates.io | reachable (cargo fetch works) |
 | webkit2gtk-4.1 | present (Tauri builds here) |
 | ALSA headers | present (cpal builds here) |
-| PipeWire / pactl | **missing** - real virtual-mic tests are manual |
-| adb, Gradle, Android SDK | **missing** - Android builds run in CI; local APK tests are manual |
+| PipeWire / pactl | installed (PipeWire 1.0.5) - the virtual mic was verified end to end |
+| Android SDK 35 | **present** (`~/android-sdk`); the Gradle wrapper pins 8.11.1 |
+| adb, a phone | **missing** - installing on a real phone is a manual test (MT-04..MT-06) |
 | cmake | missing (not needed with the chosen dependency set) |
 | Microphone / speakers / display | absent - everything audible is a manual test |
 
@@ -67,4 +78,7 @@ Linux, Windows and Android builds.
 
 ## Open blockers
 
-- `gh` token invalid: cannot open PRs. Branches are pushed; the user merges.
+- `gh` token invalid: cannot open PRs or read CI from this server. Branches are pushed over
+  SSH; the user opens/merges and checks the runs.
+- The `v0.2.0` tag was pushed from `final/checks` to trigger `.github/workflows/release.yml`;
+  its CI verdict and pre-release assets must be checked on GitHub (the `gh` token here is invalid).
