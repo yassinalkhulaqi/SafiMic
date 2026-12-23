@@ -1,14 +1,21 @@
 //! SafiMic command-line engine.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use safimic_audio::engine::{AudioEngine, EngineConfig, ProcessorFactory};
+use safimic_audio::fake::FakeBackend;
+use safimic_audio::{list_devices, CpalBackend};
 use safimic_cli::bench::{run_bench, BenchOptions, Variant};
 use safimic_cli::latency::measure_config;
+use safimic_cli::make_denoiser;
 use safimic_cli::soak::{run_soak, SoakOptions};
 use safimic_cli::{process_file, ProcessOptions};
-use safimic_core::{ChainConfig, Preset};
+use safimic_core::{AudioFrame, ChainConfig, DspChain, Preset, BLOCK_SIZE};
 
 #[derive(Parser)]
 #[command(
@@ -75,6 +82,32 @@ enum Command {
         #[arg(long, default_value_t = 40.0)]
         max_ms: f32,
     },
+    /// List the input and output audio devices.
+    Devices,
+    /// Run the live path: capture, clean and play back (to the virtual mic).
+    Listen {
+        /// Input device name (default: system default input).
+        #[arg(long)]
+        input: Option<String>,
+        /// Output device name (default: system default output).
+        #[arg(long)]
+        output: Option<String>,
+        /// Preset configuration.
+        #[arg(long, value_enum, default_value = "meeting")]
+        preset: PresetArg,
+        /// Override the denoising engine (the preset uses DeepFilterNet3).
+        #[arg(long, value_enum)]
+        engine: Option<EngineArg>,
+        /// Create the PipeWire virtual microphone and play into it (Linux).
+        #[arg(long, conflicts_with = "fake")]
+        virtual_mic: bool,
+        /// Stop after this many seconds (default: run until Ctrl+C).
+        #[arg(long)]
+        seconds: Option<f64>,
+        /// Use the fake device instead of hardware (tests, CI, demos).
+        #[arg(long, hide = true)]
+        fake: bool,
+    },
     /// Run the long-run stability soak (no audio device needed).
     Soak {
         /// Wall-clock hours to run.
@@ -93,6 +126,21 @@ enum Command {
         #[arg(long)]
         json: Option<PathBuf>,
     },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum EngineArg {
+    RnnNoise,
+    Dfn3,
+}
+
+impl From<EngineArg> for safimic_core::DenoiseEngine {
+    fn from(engine: EngineArg) -> Self {
+        match engine {
+            EngineArg::RnnNoise => safimic_core::DenoiseEngine::RnnNoise,
+            EngineArg::Dfn3 => safimic_core::DenoiseEngine::DeepFilterNet,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -143,6 +191,88 @@ fn parse_stage(s: &str) -> Result<(String, bool), String> {
         other => return Err(format!("expected on or off, got {other}")),
     };
     Ok((name.to_string(), enabled))
+}
+
+/// Builds the processor factory: the DSP chain is created on the worker thread.
+fn chain_factory(config: ChainConfig) -> ProcessorFactory {
+    Box::new(move || {
+        let mut chain = DspChain::from_config_with_denoiser(&config, make_denoiser);
+        let mut frame = AudioFrame::silent(0);
+        Box::new(move |block: &mut [f32]| {
+            if frame.len() != block.len() {
+                frame = AudioFrame::silent(block.len());
+            }
+            frame.samples_mut().copy_from_slice(block);
+            chain.process(&mut frame);
+            block.copy_from_slice(frame.samples());
+        })
+    })
+}
+
+/// Runs the live loop until Ctrl+C or `seconds`.
+fn run_listen(
+    input: Option<String>,
+    output: Option<String>,
+    config: ChainConfig,
+    seconds: Option<f64>,
+    fake: bool,
+) -> Result<()> {
+    let stopped = Arc::new(AtomicBool::new(false));
+    let flag = stopped.clone();
+    ctrlc::set_handler(move || flag.store(true, Ordering::SeqCst)).context("signal handler")?;
+
+    let engine_config = EngineConfig::default();
+    let factory = chain_factory(config);
+    let engine = if fake {
+        let blocks = (seconds.unwrap_or(5.0) * 48_000.0 / BLOCK_SIZE as f64).ceil() as usize;
+        let (backend, _recorded) = FakeBackend::new(48_000, blocks, BLOCK_SIZE);
+        let backend = backend.with_speed(1.0);
+        AudioEngine::start(backend, engine_config, factory)?
+    } else {
+        AudioEngine::start(
+            CpalBackend::with_devices(input, output),
+            engine_config,
+            factory,
+        )?
+    };
+    println!(
+        "running at {} Hz, block {} frames - press Ctrl+C to stop",
+        engine.sample_rate(),
+        engine.config().block_frames
+    );
+
+    let started = Instant::now();
+    let mut last_report = started;
+    while !stopped.load(Ordering::SeqCst) {
+        if seconds.is_some_and(|s| started.elapsed().as_secs_f64() >= s) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        if last_report.elapsed() >= Duration::from_secs(1) {
+            let stats = engine.stats();
+            println!(
+                "captured {:8}  played {:8}  capture-overflow {:4}  playback-underflow {:4}",
+                stats.captured_frames,
+                stats.played_frames,
+                stats.capture_overflows,
+                stats.playback_underruns
+            );
+            last_report = Instant::now();
+        }
+    }
+    let stats = engine.stop();
+    println!(
+        "final: captured {} frames, played {}, {} capture overflows, {} playback underruns, {} device errors",
+        stats.captured_frames,
+        stats.played_frames,
+        stats.capture_overflows,
+        stats.playback_underruns,
+        stats.device_errors
+    );
+    if stats.device_errors > 0 {
+        anyhow::bail!("the audio device reported {} errors", stats.device_errors);
+    }
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -236,6 +366,60 @@ fn main() -> Result<()> {
                     report.p95_ms
                 );
             }
+        }
+        Command::Devices => {
+            let devices = list_devices();
+            if devices.is_empty() {
+                println!("no audio devices found");
+            }
+            for device in devices {
+                println!("{device}");
+            }
+        }
+        Command::Listen {
+            input,
+            output,
+            preset,
+            engine,
+            virtual_mic,
+            seconds,
+            fake,
+        } => {
+            let mut config = ChainConfig::from_preset(preset.into());
+            if let Some(engine) = engine {
+                config.denoise.engine = engine.into();
+            }
+            config.validate().context("invalid configuration")?;
+
+            #[allow(unused_mut)]
+            let mut mic = None;
+            #[cfg(target_os = "linux")]
+            if virtual_mic {
+                mic = Some(
+                    safimic_audio::pipewire::VirtualMic::create(Box::new(
+                        safimic_audio::pipewire::ShellRunner,
+                    ))
+                    .context("cannot create the virtual microphone")?,
+                );
+            }
+            #[cfg(not(target_os = "linux"))]
+            if virtual_mic {
+                anyhow::bail!(
+                    "--virtual-mic is currently Linux-only; on Windows use a virtual audio driver"
+                );
+            }
+            #[cfg(target_os = "linux")]
+            let output = if mic.is_some() {
+                Some(safimic_audio::pipewire::SINK_NAME.to_string())
+            } else {
+                output
+            };
+            #[cfg(not(target_os = "linux"))]
+            let output = {
+                let _: Option<()> = mic;
+                output
+            };
+            run_listen(input, output, config, seconds, fake)?;
         }
         Command::Soak {
             hours,

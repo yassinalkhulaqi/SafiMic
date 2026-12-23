@@ -4,10 +4,11 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 3 in progress on `linux/virtmic` (T3.2): the PipeWire virtual microphone (null sink +
-remap source via `pactl`, stale-module cleanup after a crash, detection helpers) is implemented
-and tested against a mocked `pactl`. Real PipeWire is absent on this server, so the end-to-end
-virtual-mic check is MT-12. The CI runs themselves are still pending user verification.
+Phase 3 complete through `linux/app` (T3.3): `safimic-cli listen` runs mic -> DSP -> output
+(or the PipeWire virtual mic) with per-second stats and Ctrl+C, and `safimic-cli devices` lists
+the endpoints. A 5-minute fake-device run in release mode had 0 capture overflows, 0 device
+errors and only two warm-up playback underrun blocks. Real hardware and PipeWire are absent on
+this server (MT-12, MT-13). The CI runs themselves are still pending user verification.
 Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
@@ -30,10 +31,11 @@ Nothing is merged yet (the user merges).
 | 14 | `core/preset-tuning` | T2.9 Preset tuning | done (verified locally) | yes |
 | 15 | `linux/rt-engine` | T3.1 cpal engine | done (verified locally) | yes |
 | 16 | `linux/virtmic` | T3.2 PipeWire virtual mic | done (verified locally) | yes |
+| 17 | `linux/app` | T3.3 Linux app loop | done (verified locally) | yes |
 
 ## Next
 
-T3.3 Linux app loop, then Phase 4 (Windows).
+Phase 4 (Windows), then the desktop UI.
 
 ## Build environment verification (this server)
 

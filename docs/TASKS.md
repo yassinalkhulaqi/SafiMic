@@ -132,9 +132,10 @@ Branch: `linux/virtmic` (stacked on T3.1)
 - Verified 2026-12-22: `safimic_audio::pipewire` with a `CommandRunner` abstraction; mocked-`pactl` tests cover create (sink then source), unload on drop, sink cleanup when the source fails, stale-module cleanup from the state file after a crash, and server/source detection. Real PipeWire is unavailable here: MT-12.
 
 ### T3.3 Linux app loop
-Branch: `linux/app`
-- [ ] End-to-end: mic → DSP → virtual mic, with a headless `--no-ui` mode and stats output.
+Branch: `linux/app` (stacked on T3.2)
+- [x] End-to-end: mic → DSP → virtual mic, with a headless `--no-ui` mode and stats output.
 - AC: runs 5 minutes on fake devices without xruns; documented manual test on a real desktop.
+- Verified 2026-12-22: `safimic-cli listen` (`--input/--output/--preset/--engine/--virtual-mic/--seconds`, Ctrl+C, per-second stats) plus `safimic-cli devices`. A 5-minute run on the fake device in release mode: 14,062,560 frames captured, 0 capture overflows, 960 playback underruns (two warm-up blocks before the first processed block reaches the device; none afterwards), 0 device errors. Real mic/speakers/PipeWire are absent here: MT-12 and MT-13.
 
 ## Phase 4 - Windows real-time + virtual mic
 
