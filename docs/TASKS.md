@@ -125,10 +125,11 @@ Branch: `linux/rt-engine`
 - AC: unit tests on the ring/дrop policy; no allocation in callback (verified by a counting allocator test).
 
 ### T3.2 PipeWire virtual microphone
-Branch: `linux/virtmic`
-- [ ] `pactl` null sink + remap source lifecycle (create, detect, cleanup on exit/crash via `trap`/atexit).
-- [ ] Wizard detection helpers (is PipeWire running, does the source appear).
+Branch: `linux/virtmic` (stacked on T3.1)
+- [x] `pactl` null sink + remap source lifecycle (create, detect, cleanup on exit/crash via `trap`/atexit).
+- [x] Wizard detection helpers (is PipeWire running, does the source appear).
 - AC: shell-level integration test with a mocked `pactl`; real test documented in `MANUAL_TESTS.md` (no PipeWire on this server).
+- Verified 2026-12-22: `safimic_audio::pipewire` with a `CommandRunner` abstraction; mocked-`pactl` tests cover create (sink then source), unload on drop, sink cleanup when the source fails, stale-module cleanup from the state file after a crash, and server/source detection. Real PipeWire is unavailable here: MT-12.
 
 ### T3.3 Linux app loop
 Branch: `linux/app`

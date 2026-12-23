@@ -4,13 +4,11 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 3 in progress on `linux/rt-engine` (T3.1): the new `safimic-audio` crate is a
-full-duplex engine (cpal streams on an owner thread, lock-free SPSC rings, DSP worker with a
-processor factory, overflow/underrun/device-error counters, graceful shutdown) with a fake
-device for tests. `tests/no_alloc.rs` proves the audio callbacks do not allocate. Real
-microphones/speakers and PipeWire are absent on this server, so everything audible stays a
-manual test. The CI runs themselves are still pending user verification. Nothing is merged yet
-(the user merges).
+Phase 3 in progress on `linux/virtmic` (T3.2): the PipeWire virtual microphone (null sink +
+remap source via `pactl`, stale-module cleanup after a crash, detection helpers) is implemented
+and tested against a mocked `pactl`. Real PipeWire is absent on this server, so the end-to-end
+virtual-mic check is MT-12. The CI runs themselves are still pending user verification.
+Nothing is merged yet (the user merges).
 
 ## Branch order (stacked)
 
@@ -31,10 +29,11 @@ manual test. The CI runs themselves are still pending user verification. Nothing
 | 13 | `core/soak` | T2.8 Soak harness | done (verified locally) | yes |
 | 14 | `core/preset-tuning` | T2.9 Preset tuning | done (verified locally) | yes |
 | 15 | `linux/rt-engine` | T3.1 cpal engine | done (verified locally) | yes |
+| 16 | `linux/virtmic` | T3.2 PipeWire virtual mic | done (verified locally) | yes |
 
 ## Next
 
-T3.2 PipeWire virtual microphone, then the Linux app loop.
+T3.3 Linux app loop, then Phase 4 (Windows).
 
 ## Build environment verification (this server)
 

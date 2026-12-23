@@ -15,6 +15,9 @@ pub mod callbacks;
 pub mod engine;
 pub mod fake;
 
+#[cfg(target_os = "linux")]
+pub mod pipewire;
+
 mod cpal_backend;
 
 pub use cpal_backend::{list_devices, CpalBackend};
