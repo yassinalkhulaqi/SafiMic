@@ -13,11 +13,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use claxon::FlacReader;
 use safimic_core::synth;
-use safimic_core::{
-    AudioFrame, ChainConfig, DenoiseEngine, DspChain, Preset, BLOCK_SIZE, SAMPLE_RATE,
-};
+use safimic_core::{ChainConfig, DenoiseEngine, DspChain, Preset, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
 
+use crate::latency::{measure, run_chain};
 use crate::{make_denoiser, read_wav, resample, write_wav};
 
 /// The benchmark dataset manifest (`bench/manifest.json`).
@@ -186,6 +185,9 @@ pub struct CaseResult {
 pub struct Summary {
     pub mean_si_sdr_db: f32,
     pub cases: usize,
+    /// Latency measured by cross-correlation of a noise probe (milliseconds).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured_latency_ms: Option<f32>,
 }
 
 /// The full benchmark result, serialized as `results.json`.
@@ -277,18 +279,6 @@ fn variant_config(variant: Variant) -> Option<ChainConfig> {
         Variant::DeepFilterNet => Some(denoise_only(DenoiseEngine::DeepFilterNet)),
         Variant::FullChain => Some(ChainConfig::from_preset(Preset::NoisyRoom)),
     }
-}
-
-fn run_chain(chain: &mut DspChain, input: &[f32]) -> Vec<f32> {
-    let mut out = Vec::with_capacity(input.len());
-    for block in input.chunks(BLOCK_SIZE) {
-        let mut padded = block.to_vec();
-        padded.resize(BLOCK_SIZE, 0.0);
-        let mut frame = AudioFrame::from_samples(padded);
-        chain.process(&mut frame);
-        out.extend_from_slice(&frame.samples()[..block.len()]);
-    }
-    out
 }
 
 /// SplitMix64: tiny, seedable, identical on every platform.
@@ -418,12 +408,13 @@ pub fn run_bench(options: &BenchOptions) -> Result<BenchResults> {
     }
 
     let mut chains: BTreeMap<Variant, DspChain> = BTreeMap::new();
+    let mut measured_latency: BTreeMap<Variant, f32> = BTreeMap::new();
     for variant in &options.variants {
         if let Some(config) = variant_config(*variant) {
-            chains.insert(
-                *variant,
-                DspChain::from_config_with_denoiser(&config, make_denoiser),
-            );
+            let mut chain = DspChain::from_config_with_denoiser(&config, make_denoiser);
+            let delay = measure(&mut chain, 0) as f32 * 1000.0 / SAMPLE_RATE as f32;
+            measured_latency.insert(*variant, delay);
+            chains.insert(*variant, chain);
         }
     }
 
@@ -496,6 +487,7 @@ pub fn run_bench(options: &BenchOptions) -> Result<BenchResults> {
                 Summary {
                     mean_si_sdr_db: scores.iter().sum::<f32>() / scores.len() as f32,
                     cases: scores.len(),
+                    measured_latency_ms: measured_latency.get(variant).copied(),
                 },
             );
         }

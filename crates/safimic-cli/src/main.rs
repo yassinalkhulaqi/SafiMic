@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use safimic_cli::bench::{run_bench, BenchOptions, Variant};
+use safimic_cli::latency::measure_config;
 use safimic_cli::{process_file, ProcessOptions};
 use safimic_core::{ChainConfig, Preset};
 
@@ -60,6 +61,18 @@ enum Command {
         /// Write results.json only, without the per-variant WAVs.
         #[arg(long)]
         no_wav: bool,
+    },
+    /// Measure the algorithmic latency of a preset by cross-correlation.
+    Latency {
+        /// Preset configuration to measure.
+        #[arg(long, value_enum, default_value = "noisy-room")]
+        preset: PresetArg,
+        /// Number of probe trials (statistics are reported over them).
+        #[arg(long, default_value_t = 9)]
+        trials: usize,
+        /// Exit with an error when the p95 latency exceeds this budget, in ms.
+        #[arg(long, default_value_t = 40.0)]
+        max_ms: f32,
     },
 }
 
@@ -187,6 +200,23 @@ fn main() -> Result<()> {
                 );
             }
             println!("results: {}", out_dir.join("results.json").display());
+        }
+        Command::Latency {
+            preset,
+            trials,
+            max_ms,
+        } => {
+            let report = measure_config(&ChainConfig::from_preset(preset.into()), trials)?;
+            println!("{}", report.summary());
+            for (i, ms) in report.trials_ms.iter().enumerate() {
+                println!("  trial {i}: {ms:.3} ms");
+            }
+            if report.p95_ms > max_ms {
+                anyhow::bail!(
+                    "p95 latency {:.2} ms exceeds the {max_ms} ms budget",
+                    report.p95_ms
+                );
+            }
         }
     }
     Ok(())
