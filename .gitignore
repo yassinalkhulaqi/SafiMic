@@ -40,3 +40,6 @@ __pycache__/
 .idea/
 .vscode/
 *.swp
+
+# Tauri generated schemas
+desktop/src-tauri/gen/

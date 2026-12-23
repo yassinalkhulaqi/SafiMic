@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SafiMic</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="logo.svg" alt="" class="logo" />
+        <span>SafiMic</span>
+      </div>
+      <div class="top-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" title="Theme" aria-label="Toggle theme">◐</button>
+        <button id="lang-toggle" class="icon-btn wide" type="button" title="Language" aria-label="Switch language">العربية</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card hero">
+        <button id="power" class="power" type="button" aria-pressed="false">
+          <span class="power-ring" aria-hidden="true"></span>
+          <svg class="power-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v8" />
+            <path d="M6.3 6.3a8 8 0 1 0 11.4 0" />
+          </svg>
+          <span id="power-label" class="power-label">Off</span>
+        </button>
+
+        <div class="meters" aria-hidden="false">
+          <div class="meter">
+            <span class="meter-label" data-i18n="input">Input</span>
+            <div class="bar"><i id="in-meter"></i></div>
+          </div>
+          <div class="meter">
+            <span class="meter-label" data-i18n="output">Output</span>
+            <div class="bar out"><i id="out-meter"></i></div>
+          </div>
+        </div>
+
+        <button id="ab" class="pill" type="button" aria-pressed="false" data-i18n="listen">Before / after</button>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <label for="input-device" data-i18n="microphone">Microphone</label>
+          <select id="input-device"></select>
+        </div>
+        <div class="row">
+          <label for="output-device" data-i18n="outputDevice">Output</label>
+          <select id="output-device"></select>
+        </div>
+        <div class="row">
+          <label for="strength" data-i18n="strength">Strength</label>
+          <input id="strength" type="range" min="0" max="100" step="1" />
+          <output id="strength-value" for="strength">50</output>
+        </div>
+        <div class="presets" id="presets" role="group" aria-label="Presets">
+          <button type="button" data-preset="meeting" class="chip" data-i18n="preset.meeting">Meeting</button>
+          <button type="button" data-preset="gaming" class="chip" data-i18n="preset.gaming">Gaming</button>
+          <button type="button" data-preset="podcast" class="chip" data-i18n="preset.podcast">Podcast</button>
+          <button type="button" data-preset="noisy-room" class="chip" data-i18n="preset.noisyRoom">Noisy room</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="vmic">
+          <div class="vmic-text">
+            <span data-i18n="virtualMic">Virtual microphone</span>
+            <strong id="vmic-name">SafiMic Microphone</strong>
+          </div>
+          <span id="vmic-status" class="chip status"></span>
+        </div>
+        <details class="advanced">
+          <summary data-i18n="advanced">Advanced</summary>
+          <div id="stages" class="stages"></div>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <span id="status-line" role="status" aria-live="polite" data-i18n="ready">Ready</span>
+      <span class="version">0.1.0</span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

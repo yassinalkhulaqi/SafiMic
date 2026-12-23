@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SafiMic",
+  "version": "0.1.0",
+  "identifier": "io.safimic.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "SafiMic",
+        "width": 900,
+        "height": 780,
+        "minWidth": 520,
+        "minHeight": 560,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage"],
+    "category": "Audio",
+    "shortDescription": "Clean microphone for any app",
+    "longDescription": "Makes a cheap microphone sound clear and exposes it to Discord, Zoom, OBS and browsers as a virtual microphone.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

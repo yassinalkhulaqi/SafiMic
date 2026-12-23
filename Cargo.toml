@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn", "crates/safimic-audio"]
+members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn", "crates/safimic-audio", "desktop/src-tauri"]
 exclude = ["vendor/deepfilternet"]
 
 [workspace.package]
