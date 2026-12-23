@@ -1,8 +1,8 @@
 name: Release
 
-# Builds the desktop installers on a version tag and publishes a pre-release
-# with SHA256 checksums. Run manually (workflow_dispatch) to build without
-# publishing. Tags are pushed by the maintainer, never by the agent.
+# Builds every installer on a version tag (Windows .exe, Android .apk,
+# Linux AppImage and .deb) and publishes a pre-release with a SHA256SUMS file.
+# Run manually (workflow_dispatch) to build without publishing.
 on:
   push:
     tags: ["v*"]
@@ -46,19 +46,69 @@ jobs:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('SafiMic {0}', github.ref_name) || '' }}
           releaseBody: |
-            Desktop installers built by GitHub Actions from the tagged commit.
-            Download the file for your OS, verify it against SHA256SUMS, and
-            install. The Android app is not part of this release.
-          releaseDraft: true
+            Pre-release built by GitHub Actions from the tagged commit.
+
+            - Windows: `SafiMic_*_x64-setup.exe`
+            - Linux: `SafiMic_*_amd64.AppImage` and `SafiMic_*_amd64.deb`
+            - Android: `SafiMic-<tag>.apk` (debug-signed unless release
+              keystore secrets are configured - check the file name note in
+              the assets)
+
+            Verify every download against `SHA256SUMS` before installing.
+          releaseDraft: false
           prerelease: true
           args: --target ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}
 
+  android:
+    name: android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build the release APK
+        env:
+          # Optional: a real signing key. Without it the APK is debug-signed.
+          SAFIMIC_KEYSTORE: ${{ secrets.SAFIMIC_KEYSTORE }}
+          SAFIMIC_KEYSTORE_PASSWORD: ${{ secrets.SAFIMIC_KEYSTORE_PASSWORD }}
+          SAFIMIC_KEY_ALIAS: ${{ secrets.SAFIMIC_KEY_ALIAS }}
+          SAFIMIC_KEY_PASSWORD: ${{ secrets.SAFIMIC_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SAFIMIC_KEYSTORE" ]; then
+            printf '%s' "$SAFIMIC_KEYSTORE" | base64 -d > "$RUNNER_TEMP/safimic.keystore"
+            export SAFIMIC_KEYSTORE="$RUNNER_TEMP/safimic.keystore"
+          fi
+          gradle -p android :app:assembleRelease --no-daemon --stacktrace
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "SafiMic-${GITHUB_REF_NAME:-dev}.apk"
+      - name: Check the size limit (10 MB)
+        run: test "$(stat -c %s SafiMic-*.apk)" -lt 10485760
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safimic-android-apk
+          path: SafiMic-*.apk
+          if-no-files-found: error
+
   checksums:
     name: SHA256SUMS
-    needs: installers
+    needs: [installers, android]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: safimic-android-apk
+          path: assets
       - name: Download the release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,8 +116,11 @@ jobs:
           gh release download "${{ github.ref_name }}" --repo "${{ github.repository }}" --dir assets --clobber || true
           ls -la assets
           cd assets && sha256sum * > SHA256SUMS && cat SHA256SUMS
-      - name: Attach the checksums
+      - name: Attach the APK and the checksums
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.ref_name }}" assets/SHA256SUMS --repo "${{ github.repository }}" --clobber
+          gh release upload "${{ github.ref_name }}" assets/SafiMic-*.apk \
+            --repo "${{ github.repository }}" --clobber
+          gh release upload "${{ github.ref_name }}" assets/SHA256SUMS \
+            --repo "${{ github.repository }}" --clobber
