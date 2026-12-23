@@ -1,0 +1,15 @@
+[package]
+name = "safimic-audio"
+description = "SafiMic real-time audio engine: device capture/playback, lock-free rings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cpal = "0.16"
+ringbuf = "0.4"
+
+[dev-dependencies]
+safimic-core.workspace = true

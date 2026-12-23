@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn"]
+members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn", "crates/safimic-audio"]
 exclude = ["vendor/deepfilternet"]
 
 [workspace.package]
@@ -11,6 +11,7 @@ repository = "https://github.com/yassinalkhulaqi/SafiMic"
 rust-version = "1.87"
 
 [workspace.dependencies]
+safimic-audio = { path = "crates/safimic-audio" }
 safimic-core = { path = "crates/safimic-core" }
 safimic-dfn = { path = "crates/safimic-dfn" }
 

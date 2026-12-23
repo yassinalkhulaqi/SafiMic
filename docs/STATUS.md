@@ -4,11 +4,13 @@ Updated: 2026-12-21
 
 ## Current state
 
-Phase 2 complete through `core/preset-tuning` (T2.9): the presets now follow the pinned
-benchmark (full chain 4.05 dB SI-SDR / 1.652 PESQ / 2.47 DNSMOS OVR vs raw 3.84 / 1.342 / 1.75),
-the `strength` slider and the denoiser attenuation cap are wired, and de-reverb/compressor/AGC
-are off by default in Noisy Room (ADR-017). The CI runs themselves are still pending user
-verification. Nothing is merged yet (the user merges).
+Phase 3 in progress on `linux/rt-engine` (T3.1): the new `safimic-audio` crate is a
+full-duplex engine (cpal streams on an owner thread, lock-free SPSC rings, DSP worker with a
+processor factory, overflow/underrun/device-error counters, graceful shutdown) with a fake
+device for tests. `tests/no_alloc.rs` proves the audio callbacks do not allocate. Real
+microphones/speakers and PipeWire are absent on this server, so everything audible stays a
+manual test. The CI runs themselves are still pending user verification. Nothing is merged yet
+(the user merges).
 
 ## Branch order (stacked)
 
@@ -28,10 +30,11 @@ verification. Nothing is merged yet (the user merges).
 | 12 | `core/latency` | T2.7 Latency measurement | done (verified locally) | yes |
 | 13 | `core/soak` | T2.8 Soak harness | done (verified locally) | yes |
 | 14 | `core/preset-tuning` | T2.9 Preset tuning | done (verified locally) | yes |
+| 15 | `linux/rt-engine` | T3.1 cpal engine | done (verified locally) | yes |
 
 ## Next
 
-Phase 3 (Linux real-time engine and virtual microphone).
+T3.2 PipeWire virtual microphone, then the Linux app loop.
 
 ## Build environment verification (this server)
 
