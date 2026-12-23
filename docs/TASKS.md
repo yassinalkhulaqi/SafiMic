@@ -242,6 +242,13 @@ Branch: `hardening/robustness` (added during the overnight run)
 - AC: the new paths are tested; the physical hotplug test is documented.
 - Verified 2026-12-22: the desktop now serializes start/stop/restart with a lifecycle mutex (UI, tray and monitor can race), a background monitor restarts the engine when the device error counter grows (unplug) and notifies the UI, the capture stream is forced to the playback sample rate (unit-tested with constructed cpal configs) with a clear error instead of pitch-shifted audio when impossible, the UI maps technical errors to one plain sentence in English and Arabic (Playwright-verified), and engine start/stop/restart/device-loss are appended to `safimic.log` next to the settings. Real unplugging is MT-15.
 
+### T8.5 Virtual-mic routing, verified end to end on PipeWire
+Branch: `hardening/virtmic-routing` (added during the overnight run)
+- [x] Route the processed audio into the virtual mic by making SafiMic the default sink (restored on exit and after a crash).
+- [x] Real PipeWire end-to-end run: source -> DSP -> SafiMic_Microphone -> recorded output.
+- AC: the recorded output carries the processed signal; modules and the default sink are cleaned up.
+- Verified 2026-12-22: PipeWire 1.0.5 was installed on this server (apt, ALSA plugin) and `listen --virtual-mic` created `SafiMic` + `SafiMic_Microphone`. A speech-like signal played into a test source was captured from its monitor, processed by the full chain and recorded back from the virtual microphone with `parec`: RMS -24 dBFS, dominant peak 157 Hz matching the source harmonics. On exit both modules were unloaded and the previous default sink restored. cpal reaches PipeWire through the ALSA plugin, which exposes a single PCM, so the sink is selected by making it the default (the NoiseTorch approach). Also found: `pactl info` can hang on a minimal server, so detection now uses `pactl list short` and every ShellRunner command is killed after 5 s (tested with `sleep`).
+
 ### T8.3 Documentation and final report
 Branch: `docs/final`
 - [ ] README in Arabic + English with screenshots and install steps; `docs/FINAL_REPORT.md`; `DONE` file.

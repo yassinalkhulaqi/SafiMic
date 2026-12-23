@@ -256,12 +256,14 @@ fn start_with(state: &AppState, settings: &Settings) -> Result<(), String> {
         if settings.virtual_mic {
             if virtual_mic.is_none() {
                 let mic = safimic_audio::pipewire::VirtualMic::create(Box::new(
-                    safimic_audio::pipewire::ShellRunner,
+                    safimic_audio::pipewire::ShellRunner::default(),
                 ))
                 .map_err(|e| format!("cannot create the virtual microphone: {e}"))?;
                 *virtual_mic = Some(mic);
             }
-            Some(safimic_audio::pipewire::SINK_NAME.to_string())
+            // The engine plays into the default device; VirtualMic made the
+            // SafiMic sink the default and restores the old one on close.
+            None
         } else {
             *virtual_mic = None;
             settings.output_device.clone()
@@ -414,7 +416,7 @@ fn virtual_mic_info(state: State<'_, AppState>) -> VirtualMicInfo {
     let platform = std::env::consts::OS.to_string();
     #[cfg(target_os = "linux")]
     {
-        let runner = safimic_audio::pipewire::ShellRunner;
+        let runner = safimic_audio::pipewire::ShellRunner::default();
         let available = safimic_audio::pipewire::server_running(&runner);
         let created = state
             .virtual_mic
