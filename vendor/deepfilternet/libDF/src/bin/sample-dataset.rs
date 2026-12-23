@@ -76,7 +76,9 @@ fn main() -> Result<()> {
     let distortion_cfg = ini.section(Some("distortion")).unwrap();
     let train_cfg = ini.section(Some("train")).unwrap();
 
-    let global_seed = args.seed.unwrap_or(train_cfg.get("seed").unwrap().parse::<u64>()?);
+    let global_seed = args
+        .seed
+        .unwrap_or(train_cfg.get("seed").unwrap().parse::<u64>()?);
     seed_from_u64(global_seed);
 
     let split = match args.split.unwrap_or(DsSplit::Train) {
@@ -115,19 +117,41 @@ fn main() -> Result<()> {
         .seed(global_seed)
         .max_len(train_cfg.get("max_sample_len_s").unwrap().parse::<f32>()?)
         .snrs(snrs)
-        .global_sample_factor(train_cfg.get("global_ds_sampling_f").unwrap().parse::<f32>()?)
+        .global_sample_factor(
+            train_cfg
+                .get("global_ds_sampling_f")
+                .unwrap()
+                .parse::<f32>()?,
+        )
         .prob_reverberation(distortion_cfg.get("p_reverb").unwrap().parse::<f32>()?)
         .clipping_distortion(distortion_cfg.get("p_clipping").unwrap().parse::<f32>()?)
         .zeroing_distortion(distortion_cfg.get("p_zeroing").unwrap().parse::<f32>()?)
-        .interfer_distortion(distortion_cfg.get("p_interfer_sp").unwrap().parse::<f32>()?)
-        .air_absorption_distortion(distortion_cfg.get("p_air_absorption").unwrap().parse::<f32>()?)
-        .bandwidth_extension(distortion_cfg.get("p_bandwidth_ext").unwrap().parse::<f32>()?);
+        .interfer_distortion(
+            distortion_cfg
+                .get("p_interfer_sp")
+                .unwrap()
+                .parse::<f32>()?,
+        )
+        .air_absorption_distortion(
+            distortion_cfg
+                .get("p_air_absorption")
+                .unwrap()
+                .parse::<f32>()?,
+        )
+        .bandwidth_extension(
+            distortion_cfg
+                .get("p_bandwidth_ext")
+                .unwrap()
+                .parse::<f32>()?,
+        );
     if split == Split::Train {
         ds_builder = ds_builder.p_sample_full_speech(1.0);
     }
     log::info!("Opening dataset with config {}", args.ds_cfg.display());
     io::stdout().flush()?;
-    let mut ds = ds_builder.dataset(ds_cfg.split_config(split)).build_fft_dataset()?;
+    let mut ds = ds_builder
+        .dataset(ds_cfg.split_config(split))
+        .build_fft_dataset()?;
     log::info!("Opened dataset with config {}", args.ds_cfg.display());
     for s in Split::iter() {
         fetch_hdf5_keys_from_ds(ds_dir, ds_cfg.get_mut(s), &ds);

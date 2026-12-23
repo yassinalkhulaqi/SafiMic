@@ -48,6 +48,73 @@ impl Biquad {
         Self::new(b0, b1, b2, a0, a1, a2)
     }
 
+    /// Second-order Butterworth low-pass at `cutoff_hz`.
+    pub fn lowpass(cutoff_hz: f32, sample_rate: f32) -> Self {
+        let w0 = 2.0 * PI * cutoff_hz / sample_rate;
+        let cos = w0.cos();
+        let alpha = w0.sin() / (2.0 * std::f32::consts::FRAC_1_SQRT_2);
+        Self::new(
+            (1.0 - cos) / 2.0,
+            1.0 - cos,
+            (1.0 - cos) / 2.0,
+            1.0 + alpha,
+            -2.0 * cos,
+            1.0 - alpha,
+        )
+    }
+
+    /// Peaking EQ: `gain_db` boost/cut around `freq_hz` with quality factor `q`.
+    pub fn peaking(freq_hz: f32, q: f32, gain_db: f32, sample_rate: f32) -> Self {
+        let a = 10f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * PI * freq_hz / sample_rate;
+        let cos = w0.cos();
+        let alpha = w0.sin() / (2.0 * q);
+        Self::new(
+            1.0 + alpha * a,
+            -2.0 * cos,
+            1.0 - alpha * a,
+            1.0 + alpha / a,
+            -2.0 * cos,
+            1.0 - alpha / a,
+        )
+    }
+
+    /// Low shelf: `gain_db` below `freq_hz`.
+    pub fn low_shelf(freq_hz: f32, gain_db: f32, sample_rate: f32) -> Self {
+        let a = 10f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * PI * freq_hz / sample_rate;
+        let cos = w0.cos();
+        let alpha = w0.sin() / 2.0 * std::f32::consts::SQRT_2;
+        let sqrt_a = a.sqrt();
+        let two_sqrt_a_alpha = 2.0 * sqrt_a * alpha;
+        Self::new(
+            a * ((a + 1.0) - (a - 1.0) * cos + two_sqrt_a_alpha),
+            2.0 * a * ((a - 1.0) - (a + 1.0) * cos),
+            a * ((a + 1.0) - (a - 1.0) * cos - two_sqrt_a_alpha),
+            (a + 1.0) + (a - 1.0) * cos + two_sqrt_a_alpha,
+            -2.0 * ((a - 1.0) + (a + 1.0) * cos),
+            (a + 1.0) + (a - 1.0) * cos - two_sqrt_a_alpha,
+        )
+    }
+
+    /// High shelf: `gain_db` above `freq_hz`.
+    pub fn high_shelf(freq_hz: f32, gain_db: f32, sample_rate: f32) -> Self {
+        let a = 10f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * PI * freq_hz / sample_rate;
+        let cos = w0.cos();
+        let alpha = w0.sin() / 2.0 * std::f32::consts::SQRT_2;
+        let sqrt_a = a.sqrt();
+        let two_sqrt_a_alpha = 2.0 * sqrt_a * alpha;
+        Self::new(
+            a * ((a + 1.0) + (a - 1.0) * cos + two_sqrt_a_alpha),
+            -2.0 * a * ((a - 1.0) + (a + 1.0) * cos),
+            a * ((a + 1.0) + (a - 1.0) * cos - two_sqrt_a_alpha),
+            (a + 1.0) - (a - 1.0) * cos + two_sqrt_a_alpha,
+            2.0 * ((a - 1.0) - (a + 1.0) * cos),
+            (a + 1.0) - (a - 1.0) * cos - two_sqrt_a_alpha,
+        )
+    }
+
     /// Processes one sample.
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {

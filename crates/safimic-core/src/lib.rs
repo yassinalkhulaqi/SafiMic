@@ -11,6 +11,9 @@ pub mod frame;
 pub mod stage;
 pub mod stages;
 
+#[cfg(test)]
+pub(crate) mod testutil;
+
 pub use chain::{DspChain, STAGE_ORDER};
 pub use config::{
     AgcConfig, ChainConfig, CompressorConfig, ConfigError, DeesserConfig, DenoiseConfig,
@@ -20,7 +23,7 @@ pub use config::{
 pub use denoise::{Denoiser, RnnNoise};
 pub use frame::AudioFrame;
 pub use stage::Stage;
-pub use stages::{Denoise, Gain, Highpass};
+pub use stages::{Agc, Compressor, Deesser, Denoise, Dereverb, Eq, Gain, Gate, Highpass, Limiter};
 
 /// Internal sample rate, in hertz. All DSP runs at this rate.
 pub const SAMPLE_RATE: u32 = 48_000;

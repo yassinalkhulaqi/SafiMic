@@ -85,3 +85,15 @@ Expected: no crash, RSS growth < 20 MB, zero xruns in the final report; record t
 2. Process it with each preset; listen blind.
 Expected: Meeting/Podcast natural; Gaming aggressive but intelligible; Noisy Room maximum
 suppression without "underwater" artifacts.
+
+## MT-11 - De-reverb in a real room
+
+Setup: a reverberant room (tiled bathroom or echoey office), laptop mic, headphones.
+
+1. Record 20 s of speech in the room: `safimic-cli process room.wav room_clean.wav --preset noisy-room`.
+2. Listen to `room.wav` and `room_clean.wav` back to back, then repeat with a JSON config that
+   disables only the de-reverb stage (`--stage dereverb=off`).
+Expected: the tail between words is clearly shorter with de-reverb on; the voice keeps its
+natural body (no "phasey" or "underwater" sound); no pumping on sustained vowels.
+3. Speak continuously for 30 s. Expected: no audible dropouts or level pumping.
+

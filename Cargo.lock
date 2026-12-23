@@ -1330,6 +1330,7 @@ name = "safimic-core"
 version = "0.1.0"
 dependencies = [
  "nnnoiseless",
+ "realfft",
  "serde",
  "serde_json",
 ]
