@@ -1,0 +1,13 @@
+[package]
+name = "safimic-dfn"
+description = "DeepFilterNet3 denoising engine for SafiMic (vendored, pinned)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+safimic-core.workspace = true
+deep_filter = { path = "../../vendor/deepfilternet/libDF", default-features = false, features = ["default-model", "tract"] }
+ndarray = "0.15"

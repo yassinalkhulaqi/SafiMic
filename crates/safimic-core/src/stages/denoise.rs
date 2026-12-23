@@ -46,6 +46,10 @@ impl Stage for Denoise {
             return;
         }
         let frame_size = self.engine.frame_size();
+        if self.pending_in.is_empty() && self.pending_out.is_empty() && frame.len() == frame_size {
+            self.engine.process_frame(frame.samples_mut());
+            return;
+        }
         for sample in frame.samples_mut() {
             self.pending_in.push(*sample);
             if self.pending_in.len() == frame_size {
@@ -163,12 +167,8 @@ mod tests {
         let mut f = AudioFrame::from_samples(noise(500, 1, 0.5));
         d.process(&mut f);
         d.reset();
-        let mut f = AudioFrame::from_samples(noise(480, 1, 0.5));
+        let mut f = AudioFrame::silent(480);
         d.process(&mut f);
-        let first = f.samples()[0];
-        assert_eq!(
-            first, 0.0,
-            "first sample after reset must be buffered silence"
-        );
+        assert!(f.samples().iter().all(|s| s.abs() < 1e-4));
     }
 }

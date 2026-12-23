@@ -72,10 +72,11 @@ Branch: `core/rnnoise`
 
 ### T2.4 DeepFilterNet3 (primary engine, pinned + vendored)
 Branch: `core/deepfilternet`
-- [ ] Vendor DeepFilterNet v0.5.6 (source + model), pin commit hash, record SHA-256 of every vendored file in `vendor/deepfilternet/PROVENANCE.md`.
-- [ ] Integrate as `Denoiser`; graceful fallback to RNNoise on init failure.
-- [ ] Test: same fixtures as T2.3; output is finite; determinism test (same input twice = same output).
+- [x] Vendor DeepFilterNet v0.5.6 (source + model), pin commit hash, record SHA-256 of every vendored file in `vendor/deepfilternet/PROVENANCE.md`.
+- [x] Integrate as `Denoiser`; graceful fallback to RNNoise on init failure.
+- [x] Test: same fixtures as T2.3; output is finite; determinism test (same input twice = same output).
 - AC: `cargo test` passes; provenance file lists licenses (MIT/Apache-2.0) and hashes; build works offline after vendoring.
+- Verified 2026-12-21: vendored commit `978576a`, 21 files hashed, model sha256 `c94d91f7...`; pure Rust (tract-onnx), no cmake/C. Measured (release, this server): 0.92 ms per 10 ms frame, hop 480, fft 960, lookahead 2 -> **1440 samples (30 ms) algorithmic latency**. 4 engine tests pass (init, attenuation, determinism, silence).
 
 ### T2.5 Full DSP chain
 Branch: `core/dsp-chain`

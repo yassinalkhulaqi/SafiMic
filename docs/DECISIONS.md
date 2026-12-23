@@ -112,3 +112,16 @@ embedded in the pairing QR, has no analytics or ad SDKs, and disables cleartext 
 skeleton milestone (T6.1) ships without INTERNET; the link milestone (T6.2) adds it.
 Consequences: Privacy is enforced by code review + a network-monitor test, not by the permission
 model. `docs/REQUIREMENTS.md` FR-P6 and the threat model were corrected accordingly.
+
+## ADR-015 - DeepFilterNet as a vendored path dependency; stages are not Send
+2026-12-21 - Accepted
+Context: libDF 0.5.6 turned out to be pure Rust built on tract-onnx. tract's runtime holds
+`Rc`, so the engine is `!Send`. The DSP chain is constructed inside the audio worker thread and
+never crosses threads, so a `Send` bound is not actually needed.
+Decision: Vendor libDF + the DFN3 model under `vendor/deepfilternet` (commit `978576a`,
+hashes in `SHA256SUMS`) and implement `Denoiser` in the new `safimic-dfn` crate. Drop the
+`Send` bound from `Stage`/`Denoiser` instead of writing an unsound `unsafe impl Send`.
+`DspChain::from_config_with_denoiser` lets the CLI plug DFN in while `safimic-core` stays
+dependency-light (RNNoise only).
+Consequences: The chain must be created on its worker thread (already the design); the DFN
+model (~8 MB) is embedded in the binary; release builds with LTO are slow on 2-core machines.

@@ -20,6 +20,7 @@ yet (the user merges).
 | 6 | `core/skeleton` | T2.1 Core types | done (verified locally) | yes |
 | 7 | `core/wav-cli` | T2.2 WAV CLI | done (verified locally) | yes |
 | 8 | `core/rnnoise` | T2.3 RNNoise | done (verified locally) | yes |
+| 9 | `core/deepfilternet` | T2.4 DeepFilterNet3 | done (verified locally) | yes |
 
 ## Build environment verification (this server)
 

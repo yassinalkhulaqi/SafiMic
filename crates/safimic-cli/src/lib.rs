@@ -8,7 +8,25 @@ use rubato::{
     audioadapter_buffers::direct::InterleavedSlice, Async, FixedAsync, Resampler,
     SincInterpolationParameters,
 };
-use safimic_core::{AudioFrame, ChainConfig, DspChain, BLOCK_SIZE, SAMPLE_RATE};
+use safimic_core::{
+    AudioFrame, ChainConfig, DenoiseConfig, DenoiseEngine, Denoiser, DspChain, RnnNoise, BLOCK_SIZE,
+    SAMPLE_RATE,
+};
+use safimic_dfn::DeepFilterNet;
+
+/// Creates the denoiser selected by `config`, falling back to RNNoise if DeepFilterNet fails.
+pub fn make_denoiser(config: &DenoiseConfig) -> Box<dyn Denoiser> {
+    match config.engine {
+        DenoiseEngine::DeepFilterNet => match DeepFilterNet::new() {
+            Ok(d) => Box::new(d),
+            Err(e) => {
+                eprintln!("warning: {e}; falling back to RNNoise");
+                Box::new(RnnNoise::new())
+            }
+        },
+        DenoiseEngine::RnnNoise => Box::new(RnnNoise::new()),
+    }
+}
 
 /// Decoded mono audio and its original rate.
 pub struct WavData {
@@ -135,7 +153,7 @@ pub fn process_file(input: &Path, output: &Path, options: &ProcessOptions) -> Re
     let mut samples = resampled;
 
     if !options.bypass {
-        let mut chain = DspChain::from_config(&options.config);
+        let mut chain = DspChain::from_config_with_denoiser(&options.config, make_denoiser);
         for (name, enabled) in &options.stage_overrides {
             if !chain.set_enabled(name, *enabled) {
                 bail!("unknown stage: {name}");
