@@ -2,6 +2,7 @@
 
 pub mod bench;
 pub mod latency;
+pub mod soak;
 
 use std::path::Path;
 

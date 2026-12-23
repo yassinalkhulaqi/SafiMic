@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use safimic_cli::bench::{run_bench, BenchOptions, Variant};
 use safimic_cli::latency::measure_config;
+use safimic_cli::soak::{run_soak, SoakOptions};
 use safimic_cli::{process_file, ProcessOptions};
 use safimic_core::{ChainConfig, Preset};
 
@@ -73,6 +74,24 @@ enum Command {
         /// Exit with an error when the p95 latency exceeds this budget, in ms.
         #[arg(long, default_value_t = 40.0)]
         max_ms: f32,
+    },
+    /// Run the long-run stability soak (no audio device needed).
+    Soak {
+        /// Wall-clock hours to run.
+        #[arg(long, default_value_t = 1.0)]
+        hours: f64,
+        /// Preset configuration to exercise.
+        #[arg(long, value_enum, default_value = "noisy-room")]
+        preset: PresetArg,
+        /// Pace to real time and count deadline misses as xruns.
+        #[arg(long)]
+        realtime: bool,
+        /// Maximum allowed RSS growth, in MB.
+        #[arg(long, default_value_t = 5.0)]
+        max_rss_growth_mb: f64,
+        /// Write the JSON report to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
     },
 }
 
@@ -217,6 +236,33 @@ fn main() -> Result<()> {
                     report.p95_ms
                 );
             }
+        }
+        Command::Soak {
+            hours,
+            preset,
+            realtime,
+            max_rss_growth_mb,
+            json,
+        } => {
+            if !(hours > 0.0 && hours.is_finite()) {
+                anyhow::bail!("--hours must be a positive number");
+            }
+            let options = SoakOptions {
+                duration: std::time::Duration::from_secs_f64(hours * 3600.0),
+                config: ChainConfig::from_preset(preset.into()),
+                realtime,
+                max_rss_growth_mb,
+                ..SoakOptions::default()
+            };
+            let report = run_soak(&options)?;
+            println!("{}", report.summary());
+            if let Some(path) = json {
+                let text = serde_json::to_string_pretty(&report).context("serialize soak")?;
+                std::fs::write(&path, text)
+                    .with_context(|| format!("cannot write {}", path.display()))?;
+                println!("report: {}", path.display());
+            }
+            report.check(max_rss_growth_mb)?;
         }
     }
     Ok(())

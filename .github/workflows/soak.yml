@@ -1,0 +1,42 @@
+name: Soak
+
+# One-hour stability soak, nightly. The 8-hour run is a manual test
+# (docs/MANUAL_TESTS.md): run `safimic-cli soak --hours 8 --json soak.json`.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: Wall-clock hours
+        default: "1"
+
+concurrency:
+  group: soak-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  soak:
+    name: soak (${{ github.event.inputs.hours || '1' }} h)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p safimic-cli
+      - name: Run the soak
+        run: |
+          ./target/release/safimic-cli soak \
+            --hours "${{ github.event.inputs.hours || '1' }}" \
+            --json soak.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-report
+          path: soak.json
+          if-no-files-found: warn
