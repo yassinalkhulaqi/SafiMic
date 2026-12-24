@@ -267,3 +267,7 @@ Release follow-up (same day): the v0.2.1 tag built the Windows .exe but its Andr
 because GitHub Actions passes unset secrets as empty strings, so `SAFIMIC_KEYSTORE=""` created
 an invalid signing config; the Gradle check now treats blank as absent. v0.2.2 is tagged from
 the fix commit for a complete release (exe + apk + deb + AppImage + SHA256SUMS).
+The v0.2.2 Android release job still failed before Gradle output while the identical Android CI
+job passed, pointing at the signing-secret env handling; the release job now decodes the secret
+only if `keytool -list` accepts it and otherwise falls back to debug signing with a warning, so
+a malformed secret can never break the release again (v0.2.3).
