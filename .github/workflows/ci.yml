@@ -54,6 +54,23 @@ jobs:
             libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: cargo test --workspace --all-targets
 
+  ui:
+    name: desktop UI (playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop/uitest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/uitest/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
   build:
     name: build (release, ${{ matrix.os }})
     strategy:

@@ -1,8 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SafiMic</string>
-    <string name="status_idle">Not connected</string>
-    <string name="status_muted">Muted</string>
-    <string name="info_not_connected">Pair with the SafiMic desktop app</string>
+
+    <string name="tagline">Your phone as a clean microphone</string>
+
+    <string name="state_idle">Not connected</string>
+    <string name="state_connecting">Connecting…</string>
+    <string name="state_connected">Connected</string>
+    <string name="state_error">Reconnecting…</string>
+    <string name="state_running">Sending microphone</string>
+    <string name="state_not_running">Microphone off</string>
+
+    <string name="start">Start microphone</string>
+    <string name="stop">Stop</string>
     <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="muted">Muted</string>
+    <string name="usb_mode">USB cable mode</string>
+    <string name="usb_hint">Use when the phone is plugged into the PC with USB debugging on.</string>
+
+    <string name="pairing_title">Pairing</string>
+    <string name="pairing_none">Not paired yet. Scan the QR code shown by the desktop app.</string>
+    <string name="pairing_paired">Paired with %1$s</string>
+    <string name="pairing_unnamed">a desktop</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="enter_code">Enter code</string>
+    <string name="forget">Forget</string>
+    <string name="manual_title">Paste the pairing code</string>
+    <string name="manual_hint">safimic://pair?…</string>
+    <string name="manual_save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="invalid_code">This is not a valid SafiMic pairing code.</string>
+
+    <string name="level">Level</string>
+    <string name="privacy">Audio goes straight to your computer on the local network. No cloud, no accounts, no tracking.</string>
+    <string name="language">العربية</string>
+    <string name="permission_needed">SafiMic needs the microphone permission to work.</string>
+    <string name="grant">Grant</string>
+
+    <string name="notif_channel">Phone link</string>
+    <string name="notif_channel_desc">Shows the connection while the microphone is shared.</string>
+    <string name="notif_connecting">Connecting to the desktop…</string>
+    <string name="notif_connected">Sending to %1$s</string>
+    <string name="notif_reconnecting">Reconnecting (%1$s)</string>
+    <string name="notif_stopped">Stopped</string>
+    <string name="error_no_mic">The microphone could not be opened.</string>
+    <string name="error_no_camera">No camera app is available to scan the code.</string>
 </resources>

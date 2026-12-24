@@ -1,9 +1,9 @@
 {
-  "name": "safimic-ui",
+  "name": "safimic-ui-tests",
   "private": true,
   "type": "module",
   "scripts": {
-    "serve": "python3 -m http.server 8765 --bind 127.0.0.1",
+    "serve": "python3 -m http.server 8765 --bind 127.0.0.1 --directory ../ui",
     "test": "playwright test"
   },
   "devDependencies": {

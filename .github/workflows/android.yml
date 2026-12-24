@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   apk:
-    name: debug apk
+    name: apk, lint and unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,12 +27,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Assemble debug APK
-        run: gradle -p android :app:assembleDebug --no-daemon --stacktrace
-      - name: Report APK size
-        run: ls -l android/app/build/outputs/apk/debug/
+      - name: Unit tests, lint and APKs
+        run: |
+          gradle -p android :app:testDebugUnitTest :app:lintDebug :app:lintRelease \
+            :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+      - name: Report APK sizes (release must stay under 10 MB)
+        run: |
+          ls -l android/app/build/outputs/apk/debug/ android/app/build/outputs/apk/release/
+          size=$(stat -c %s android/app/build/outputs/apk/release/app-release.apk)
+          echo "release APK: $size bytes"
+          test "$size" -lt 10485760
       - uses: actions/upload-artifact@v4
         with:
-          name: safimic-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: safimic-apks
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error

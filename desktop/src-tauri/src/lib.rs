@@ -4,12 +4,13 @@ use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use safimic_audio::engine::{AudioEngine, EngineConfig, EngineSnapshot, ProcessorFactory};
-use safimic_audio::CpalBackend;
+use safimic_audio::{CpalBackend, PhoneBackend};
 use safimic_core::{
     AudioFrame, ChainConfig, DenoiseConfig, DenoiseEngine, Denoiser, DspChain, Preset, RnnNoise,
     SAMPLE_RATE,
 };
 use safimic_dfn::DeepFilterNet;
+use safimic_net::{usb, Identity, LinkStatsSnapshot, PairingInfo, PhoneServer, DEFAULT_PORT};
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -26,6 +27,12 @@ pub struct Settings {
     pub theme: String,
     pub virtual_mic: bool,
     pub first_run_done: bool,
+    /// Audio input: `mic` (local microphone) or `phone`.
+    pub source: String,
+    /// TCP port of the phone link.
+    pub phone_port: u16,
+    /// Pair over USB (`adb reverse`) instead of Wi-Fi.
+    pub phone_usb: bool,
 }
 
 impl Default for Settings {
@@ -38,6 +45,9 @@ impl Default for Settings {
             theme: "dark".to_string(),
             virtual_mic: true,
             first_run_done: false,
+            source: "mic".to_string(),
+            phone_port: DEFAULT_PORT,
+            phone_usb: false,
         }
     }
 }
@@ -60,6 +70,20 @@ struct AppState {
     monitor: Arc<Monitor>,
     #[cfg(target_os = "linux")]
     virtual_mic: Mutex<Option<safimic_audio::pipewire::VirtualMic>>,
+    phone: Mutex<Option<PhoneRuntime>>,
+}
+
+/// A running phone link plus what the UI needs to show its QR code.
+struct PhoneRuntime {
+    server: PhoneServer,
+    pairing: PairingInfo,
+    identity: Identity,
+    usb: bool,
+    qr_svg: String,
+    /// Last USB/adb outcome, shown in the UI.
+    detail: String,
+    /// Authorized adb devices at the time the link started.
+    adb_devices: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -218,6 +242,266 @@ fn load_settings(app: &AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
+/// Directory holding the settings, log and phone pairing files.
+fn config_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// The machine name shown on the phone.
+fn hostname() -> String {
+    std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .or_else(|| std::env::var("HOSTNAME").ok())
+        .unwrap_or_else(|| "SafiMic desktop".to_string())
+}
+
+/// Loads the TLS identity, creating it on the first run.
+fn load_or_create_identity(app: &AppHandle) -> Result<Identity, String> {
+    let dir = config_dir(app)?;
+    let cert = dir.join("phone-identity.pem");
+    let key = dir.join("phone-identity.key");
+    if let (Ok(cert), Ok(key)) = (
+        std::fs::read_to_string(&cert),
+        std::fs::read_to_string(&key),
+    ) {
+        if let Ok(identity) = Identity::from_pem(&cert, &key) {
+            return Ok(identity);
+        }
+    }
+    let identity = Identity::generate(&["localhost".to_string(), "safimic.local".to_string()])?;
+    let (cert_pem, key_pem) = identity.to_pem();
+    std::fs::write(&cert, cert_pem).map_err(|e| e.to_string())?;
+    std::fs::write(&key, key_pem).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(identity)
+}
+
+/// Loads the pairing token, creating it on the first run.
+fn load_or_create_pairing(app: &AppHandle) -> Result<PairingInfo, String> {
+    let path = config_dir(app)?.join("phone-pairing.json");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Ok(pairing) = serde_json::from_str::<PairingInfo>(&text) {
+            return Ok(pairing);
+        }
+    }
+    let pairing = PairingInfo::generate("127.0.0.1", DEFAULT_PORT, String::new(), hostname());
+    save_pairing(app, &pairing)?;
+    Ok(pairing)
+}
+
+fn save_pairing(app: &AppHandle, pairing: &PairingInfo) -> Result<(), String> {
+    let path = config_dir(app)?.join("phone-pairing.json");
+    let text = serde_json::to_string_pretty(pairing).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+/// The address the phone should connect to for the chosen transport.
+fn pairing_host(usb: bool) -> String {
+    if usb {
+        return "127.0.0.1".to_string();
+    }
+    safimic_net::primary_address().unwrap_or_else(|| "127.0.0.1".to_string())
+}
+
+/// Starts (or restarts) the phone link for the given transport.
+fn start_phone(
+    app: &AppHandle,
+    state: &AppState,
+    port: u16,
+    usb: bool,
+) -> Result<PhoneInfo, String> {
+    let mut guard = state.phone.lock().map_err(|e| e.to_string())?;
+    let restart = match guard.as_ref() {
+        Some(runtime) => runtime.usb != usb || runtime.server.port() != port,
+        None => true,
+    };
+    if restart {
+        if let Some(old) = guard.take() {
+            if old.usb {
+                let _ = usb::adb_reverse_remove(&usb::SystemRunner, old.server.port());
+            }
+            drop(old);
+        }
+        let identity = load_or_create_identity(app)?;
+        let mut pairing = load_or_create_pairing(app)?;
+        let server = PhoneServer::start(&identity, pairing.token.clone(), port)?;
+        pairing.host = pairing_host(usb);
+        pairing.port = server.port();
+        pairing.fingerprint = identity.fingerprint();
+        pairing.name = hostname();
+        save_pairing(app, &pairing)?;
+        let qr_svg = safimic_net::qr_svg(&pairing.to_uri())?;
+        let mut detail = "Wi-Fi mode.".to_string();
+        let mut adb_devices = Vec::new();
+        if usb {
+            match usb::adb_reverse(&usb::SystemRunner, server.port()) {
+                Ok(()) => {
+                    detail = format!(
+                        "USB ready: adb reverse tcp:{} tcp:{}.",
+                        server.port(),
+                        server.port()
+                    );
+                    adb_devices = usb::adb_devices(&usb::SystemRunner).unwrap_or_default();
+                }
+                Err(e) => detail = format!("USB failed: {e}"),
+            }
+        }
+        *guard = Some(PhoneRuntime {
+            server,
+            pairing,
+            identity,
+            usb,
+            qr_svg,
+            detail,
+            adb_devices,
+        });
+    }
+    let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
+    Ok(phone_snapshot(guard.as_ref(), &settings))
+}
+
+fn stop_phone(state: &AppState) -> PhoneInfo {
+    if let Ok(mut guard) = state.phone.lock() {
+        if let Some(runtime) = guard.take() {
+            if runtime.usb {
+                let _ = usb::adb_reverse_remove(&usb::SystemRunner, runtime.server.port());
+            }
+            drop(runtime);
+        }
+    }
+    let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
+    phone_snapshot(None, &settings)
+}
+
+/// What the phone panel shows.
+#[derive(Serialize)]
+struct PhoneInfo {
+    running: bool,
+    port: u16,
+    usb: bool,
+    connected: bool,
+    client: Option<String>,
+    address: Option<String>,
+    buffered_ms: f32,
+    stats: LinkStatsSnapshot,
+    qr_svg: String,
+    uri: String,
+    detail: String,
+    adb_available: bool,
+    adb_devices: Vec<String>,
+}
+
+fn phone_snapshot(runtime: Option<&PhoneRuntime>, settings: &Settings) -> PhoneInfo {
+    match runtime {
+        Some(runtime) => {
+            let status = runtime.server.status();
+            PhoneInfo {
+                running: true,
+                port: runtime.server.port(),
+                usb: runtime.usb,
+                connected: status.connected,
+                client: status.client,
+                address: status.address,
+                buffered_ms: status.buffered_ms,
+                stats: status.stats,
+                qr_svg: runtime.qr_svg.clone(),
+                uri: runtime.pairing.to_uri(),
+                detail: runtime.detail.clone(),
+                adb_available: !runtime.adb_devices.is_empty()
+                    || usb::adb_available(&usb::SystemRunner),
+                adb_devices: runtime.adb_devices.clone(),
+            }
+        }
+        None => PhoneInfo {
+            running: false,
+            port: settings.phone_port,
+            usb: settings.phone_usb,
+            connected: false,
+            client: None,
+            address: None,
+            buffered_ms: 0.0,
+            stats: LinkStatsSnapshot::default(),
+            qr_svg: String::new(),
+            uri: String::new(),
+            detail: String::new(),
+            adb_available: usb::adb_available(&usb::SystemRunner),
+            adb_devices: Vec::new(),
+        },
+    }
+}
+
+#[tauri::command]
+fn phone_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    usb_mode: bool,
+) -> Result<PhoneInfo, String> {
+    let port = {
+        let mut settings = state.settings.lock().map_err(|e| e.to_string())?;
+        settings.phone_usb = usb_mode;
+        persist(&app, &settings)?;
+        settings.phone_port
+    };
+    let info = start_phone(&app, &state, port, usb_mode)?;
+    log(
+        &app,
+        &format!("phone link started (usb: {usb_mode}, port {port})"),
+    );
+    Ok(info)
+}
+
+#[tauri::command]
+fn phone_stop(app: AppHandle, state: State<'_, AppState>) -> PhoneInfo {
+    log(&app, "phone link stopped");
+    stop_phone(&state)
+}
+
+#[tauri::command]
+fn phone_info(state: State<'_, AppState>) -> PhoneInfo {
+    let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
+    let guard = state.phone.lock().ok();
+    phone_snapshot(guard.as_ref().and_then(|g| g.as_ref()), &settings)
+}
+
+#[tauri::command]
+fn phone_new_pairing(app: AppHandle, state: State<'_, AppState>) -> Result<PhoneInfo, String> {
+    let (port, usb) = {
+        let settings = state.settings.lock().map_err(|e| e.to_string())?;
+        (settings.phone_port, settings.phone_usb)
+    };
+    let identity = match state
+        .phone
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|r| r.identity.clone()))
+    {
+        Some(identity) => identity,
+        None => load_or_create_identity(&app)?,
+    };
+    let pairing =
+        PairingInfo::generate(pairing_host(usb), port, identity.fingerprint(), hostname());
+    save_pairing(&app, &pairing)?;
+    stop_phone(&state);
+    let info = start_phone(&app, &state, port, usb)?;
+    log(&app, "new pairing code generated");
+    Ok(info)
+}
+
 #[tauri::command]
 fn list_devices() -> Devices {
     let mut inputs = Vec::new();
@@ -242,7 +526,7 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     persist(&app, &settings)
 }
 
-fn start_with(state: &AppState, settings: &Settings) -> Result<(), String> {
+fn start_with(app: &AppHandle, state: &AppState, settings: &Settings) -> Result<(), String> {
     let _lifecycle = state.lifecycle.lock().map_err(|e| e.to_string())?;
     {
         let engine = state.engine.lock().map_err(|e| e.to_string())?;
@@ -272,10 +556,29 @@ fn start_with(state: &AppState, settings: &Settings) -> Result<(), String> {
     #[cfg(not(target_os = "linux"))]
     let output = settings.output_device.clone();
 
-    let backend = CpalBackend::with_devices(settings.input_device.clone(), output);
+    let phone_source = if settings.source == "phone" {
+        start_phone(app, state, settings.phone_port, settings.phone_usb)?;
+        state
+            .phone
+            .lock()
+            .map_err(|e| e.to_string())?
+            .as_ref()
+            .map(|runtime| runtime.server.source())
+    } else {
+        None
+    };
     let factory = chain_factory(settings.config.clone(), state.monitor.clone());
-    let engine =
-        AudioEngine::start(backend, EngineConfig::default(), factory).map_err(|e| e.to_string())?;
+    let engine = if let Some(source) = phone_source {
+        AudioEngine::start(
+            PhoneBackend::new(source, output),
+            EngineConfig::default(),
+            factory,
+        )
+    } else {
+        let backend = CpalBackend::with_devices(settings.input_device.clone(), output);
+        AudioEngine::start(backend, EngineConfig::default(), factory)
+    }
+    .map_err(|e| e.to_string())?;
     *state.engine.lock().map_err(|e| e.to_string())? = Some(engine);
     Ok(())
 }
@@ -299,7 +602,7 @@ fn start_engine(
     state: State<'_, AppState>,
     settings: Settings,
 ) -> Result<(), String> {
-    start_with(&state, &settings)?;
+    start_with(&app, &state, &settings)?;
     log(
         &app,
         &format!(
@@ -335,7 +638,7 @@ fn restart_engine(
             *state.virtual_mic.lock().map_err(|e| e.to_string())? = None;
         }
     }
-    start_with(&state, &settings)?;
+    start_with(&app, &state, &settings)?;
     *state.settings.lock().map_err(|e| e.to_string())? = settings.clone();
     persist(&app, &settings)
 }
@@ -494,7 +797,7 @@ fn monitor_devices(app: AppHandle) {
                 }
             }
             std::thread::sleep(std::time::Duration::from_millis(500));
-            match start_with(&state, &settings) {
+            match start_with(&app, &state, &settings) {
                 Ok(()) => {
                     log(&app, "engine restarted after the device change");
                     let _ = app.emit("device-restarted", ());
@@ -556,7 +859,11 @@ pub fn run() {
             apply_preset,
             set_stage,
             set_strength,
-            virtual_mic_info
+            virtual_mic_info,
+            phone_start,
+            phone_stop,
+            phone_info,
+            phone_new_pairing
         ])
         .run(tauri::generate_context!())
         .expect("error while running SafiMic");

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn", "crates/safimic-audio", "desktop/src-tauri"]
+members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn", "crates/safimic-audio", "crates/safimic-net", "desktop/src-tauri"]
 exclude = ["vendor/deepfilternet"]
 
 [workspace.package]
@@ -14,6 +14,7 @@ rust-version = "1.87"
 safimic-audio = { path = "crates/safimic-audio" }
 safimic-core = { path = "crates/safimic-core" }
 safimic-dfn = { path = "crates/safimic-dfn" }
+safimic-net = { path = "crates/safimic-net" }
 
 [profile.release]
 lto = "thin"

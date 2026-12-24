@@ -43,3 +43,8 @@ __pycache__/
 
 # Tauri generated schemas
 desktop/src-tauri/gen/
+
+# Test output
+desktop/uitest/test-results/
+desktop/uitest/playwright-report/
+android/.kotlin/

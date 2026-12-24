@@ -7,6 +7,18 @@ const I18N = {
   en: {
     input: "Input",
     output: "Output",
+    source: "Source",
+    sourceMic: "Microphone",
+    sourcePhone: "Phone",
+    phoneHint: "Open the SafiMic app on your phone, tap \"Scan QR code\" and point it at this code.",
+    phoneUsb: "USB cable",
+    phoneWifi: "Wi-Fi",
+    phoneNewCode: "New code",
+    phoneShowLink: "Show pairing link",
+    phoneWaiting: "Waiting for the phone",
+    phoneOnline: "Phone connected",
+    phoneOff: "Link off",
+    phoneAdbMissing: "adb is not installed on this computer.",
     listen: "Before / after",
     microphone: "Microphone",
     outputDevice: "Output",
@@ -54,6 +66,18 @@ const I18N = {
   ar: {
     input: "الإدخال",
     output: "الإخراج",
+    source: "المصدر",
+    sourceMic: "الميكروفون",
+    sourcePhone: "الهاتف",
+    phoneHint: "افتح تطبيق SafiMic على هاتفك، اضغط \"مسح رمز QR\" ووجّه الكاميرا نحو هذا الرمز.",
+    phoneUsb: "كابل USB",
+    phoneWifi: "واي فاي",
+    phoneNewCode: "رمز جديد",
+    phoneShowLink: "إظهار رابط الاقتران",
+    phoneWaiting: "في انتظار الهاتف",
+    phoneOnline: "الهاتف متصل",
+    phoneOff: "الرابط متوقف",
+    phoneAdbMissing: "adb غير مثبّت على هذا الحاسوب.",
     listen: "قبل / بعد",
     microphone: "الميكروفون",
     outputDevice: "مخرج الصوت",
@@ -124,6 +148,9 @@ const state = {
   theme: "dark",
   busy: false,
   wizardStep: 0,
+  phone: null,
+  source: "mic",
+  phoneTimer: 0,
 };
 
 // Maps technical backend errors to one plain sentence (EN/AR).
@@ -159,6 +186,7 @@ function applyLanguage() {
   document.getElementById("power-label").textContent = state.running ? t("on") : t("off");
   renderPresets();
   renderStages();
+  renderSource();
 }
 
 function applyTheme() {
@@ -390,6 +418,89 @@ async function wizardNext() {
   document.getElementById("wizard").close();
 }
 
+
+function renderSource() {
+  const phone = state.source === "phone";
+  document.getElementById("source-mic").classList.toggle("active", !phone);
+  document.getElementById("source-phone").classList.toggle("active", phone);
+  document.getElementById("mic-panel").hidden = phone;
+  document.getElementById("phone-panel").hidden = !phone;
+}
+
+function renderPhone(info) {
+  if (!info) return;
+  state.phone = info;
+  const chip = document.getElementById("phone-state");
+  if (!info.running) {
+    chip.textContent = t("phoneOff");
+    chip.className = "chip status warn";
+  } else if (info.connected) {
+    chip.textContent = t("phoneOnline");
+    chip.className = "chip status ok";
+  } else {
+    chip.textContent = t("phoneWaiting");
+    chip.className = "chip status warn";
+  }
+  document.getElementById("phone-clients").textContent = info.client
+    ? `${info.client}${info.address ? " · " + info.address : ""}`
+    : "";
+  document.getElementById("phone-qr").innerHTML = info.qr_svg || "";
+  document.getElementById("phone-uri").textContent = info.uri || "";
+  document.getElementById("phone-detail").textContent = info.detail || "";
+  document.getElementById("phone-usb").textContent = info.usb ? t("phoneWifi") : t("phoneUsb");
+}
+
+async function selectSource(source) {
+  if (state.source === source) return;
+  state.source = source;
+  state.settings.source = source;
+  renderSource();
+  await saveSettings();
+  try {
+    if (source === "phone") {
+      renderPhone(await invoke("phone_start", { usbMode: state.settings.phone_usb }));
+    } else {
+      renderPhone(await invoke("phone_stop"));
+    }
+  } catch (err) {
+    setStatus(friendlyError(err), "error");
+  }
+  await restartIfRunning();
+}
+
+async function togglePhoneUsb() {
+  state.settings.phone_usb = !(state.phone && state.phone.usb);
+  try {
+    renderPhone(await invoke("phone_start", { usbMode: state.settings.phone_usb }));
+    await saveSettings();
+    await restartIfRunning();
+  } catch (err) {
+    setStatus(friendlyError(err), "error");
+  }
+}
+
+async function newPairing() {
+  try {
+    renderPhone(await invoke("phone_new_pairing"));
+    // The new pairing restarts the link server, so a running engine must be
+    // restarted too or it would keep reading from the old server's buffer.
+    await restartIfRunning();
+  } catch (err) {
+    setStatus(friendlyError(err), "error");
+  }
+}
+
+async function pollPhone() {
+  if (state.source === "phone") {
+    try {
+      renderPhone(await invoke("phone_info"));
+    } catch (err) {
+      // The panel keeps its last state; the status line shows the error.
+    }
+  }
+  window.setTimeout(pollPhone, 1000);
+}
+
 function registerEvents() {
   document.getElementById("power").addEventListener("click", togglePower);
   document.getElementById("ab").addEventListener("click", toggleAB);
@@ -413,6 +524,10 @@ function registerEvents() {
   });
   document.getElementById("strength").addEventListener("change", (event) => setStrength(event.target.value));
   document.getElementById("input-device").addEventListener("change", onDeviceChange);
+  document.getElementById("source-mic").addEventListener("click", () => selectSource("mic"));
+  document.getElementById("source-phone").addEventListener("click", () => selectSource("phone"));
+  document.getElementById("phone-usb").addEventListener("click", togglePhoneUsb);
+  document.getElementById("phone-new").addEventListener("click", newPairing);
   document.getElementById("output-device").addEventListener("change", onDeviceChange);
   document.getElementById("wizard-open").addEventListener("click", openWizard);
   document.getElementById("wizard-next").addEventListener("click", wizardNext);
@@ -433,12 +548,14 @@ async function init() {
     state.devices = await invoke("list_devices");
     state.vmic = await invoke("virtual_mic_info");
     state.lang = state.settings.language === "ar" ? "ar" : "en";
+    state.source = state.settings.source === "phone" ? "phone" : "mic";
     state.theme = state.settings.theme === "light" ? "light" : "dark";
     document.getElementById("strength").value = state.settings.config.strength;
     document.getElementById("strength-value").textContent = state.settings.config.strength;
     applyTheme();
     applyLanguage();
     renderDevices();
+    renderSource();
     renderPresets();
     renderStages();
     renderVirtualMic();
@@ -456,6 +573,14 @@ async function init() {
       });
     }
     poll();
+    pollPhone();
+    if (state.source === "phone") {
+      try {
+        renderPhone(await invoke("phone_start", { usbMode: !!state.settings.phone_usb }));
+      } catch (err) {
+        setStatus(friendlyError(err), "error");
+      }
+    }
     if (!state.settings.first_run_done) openWizard();
   } catch (err) {
     setStatus(String(err), "error");

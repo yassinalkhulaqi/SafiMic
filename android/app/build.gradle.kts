@@ -11,8 +11,23 @@ android {
         applicationId = "com.safimic.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        // CI passes a real keystore through secrets; without one the release
+        // APK is signed with the debug key so it is always installable. It is
+        // then clearly labeled as debug-signed in the README and the release.
+        val keystore = System.getenv("SAFIMIC_KEYSTORE")
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("SAFIMIC_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SAFIMIC_KEY_ALIAS")
+                keyPassword = System.getenv("SAFIMIC_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -23,6 +38,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -34,4 +51,20 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        // The release build without signing keys is debug-signed; see README.
+        checkReleaseBuilds = true
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    testImplementation("junit:junit:4.13.2")
 }

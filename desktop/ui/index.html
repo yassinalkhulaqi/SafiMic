@@ -45,8 +45,34 @@
 
       <section class="card">
         <div class="row">
-          <label for="input-device" data-i18n="microphone">Microphone</label>
-          <select id="input-device"></select>
+          <span data-i18n="source">Source</span>
+          <div class="segmented" role="group" aria-label="Audio source">
+            <button id="source-mic" type="button" class="chip" data-i18n="sourceMic">Microphone</button>
+            <button id="source-phone" type="button" class="chip" data-i18n="sourcePhone">Phone</button>
+          </div>
+        </div>
+        <div id="mic-panel">
+          <div class="row">
+            <label for="input-device" data-i18n="microphone">Microphone</label>
+            <select id="input-device"></select>
+          </div>
+        </div>
+        <div id="phone-panel" hidden>
+          <div class="phone-head">
+            <span id="phone-state" class="chip status"></span>
+            <span id="phone-clients" class="muted"></span>
+          </div>
+          <div id="phone-qr" class="qr" role="img" aria-label="Pairing QR code"></div>
+          <p class="muted" data-i18n="phoneHint">Open the SafiMic app on your phone, tap "Scan QR code" and point it at this code.</p>
+          <div class="phone-actions">
+            <button id="phone-usb" class="chip" type="button" data-i18n="phoneUsb">USB cable</button>
+            <button id="phone-new" class="chip" type="button" data-i18n="phoneNewCode">New code</button>
+          </div>
+          <p id="phone-detail" class="muted small"></p>
+          <details class="advanced">
+            <summary data-i18n="phoneShowLink">Show pairing link</summary>
+            <code id="phone-uri" class="pairing-uri"></code>
+          </details>
         </div>
         <div class="row">
           <label for="output-device" data-i18n="outputDevice">Output</label>
