@@ -261,8 +261,61 @@ if have gh && ! gh auth status 2>&1 | grep -q "Failed to log in"; then
   else
     blocked_item "no pre-release exists yet"
   fi
+elif curl -sSf "https://api.github.com/repos/yassinalkhulaqi/SafiMic/actions/runs?per_page=30" >/tmp/verify-gh-runs.json 2>/dev/null; then
+  # The local gh token is invalid but the repository is public, so CI and
+  # release state can still be verified through the unauthenticated REST API.
+  branch=$(git branch --show-current)
+  head_sha=$(git rev-parse HEAD)
+  verdict=$(python3 - "$branch" "$head_sha" <<'PYEOF'
+import json, sys
+branch, sha = sys.argv[1], sys.argv[2]
+runs = json.load(open("/tmp/verify-gh-runs.json")).get("workflow_runs", [])
+mine = [r for r in runs if r["head_sha"] == sha and r["head_branch"] == branch]
+watch = {"CI", "Android", "Security"}
+mine = [r for r in mine if r["name"] in watch]
+if not mine:
+    print("no-runs")
+elif any(r["status"] != "completed" for r in mine):
+    print("running")
+elif all(r["conclusion"] == "success" for r in mine):
+    print("success " + ",".join(sorted(r["name"] for r in mine)))
+else:
+    bad = ",".join(f"{r['name']}={r['conclusion']}" for r in mine if r["conclusion"] != "success")
+    print("failure " + bad)
+PYEOF
+)
+  case "$verdict" in
+    success*) pass "CI on $branch ($head_sha): $verdict (public API)" ;;
+    running) blocked_item "CI on $branch is still running (public API)" ;;
+    no-runs) blocked_item "no CI runs found for $branch@$head_sha yet (public API)" ;;
+    *) fail_item "CI on $branch: $verdict (public API)" ;;
+  esac
+  if curl -sSf "https://api.github.com/repos/yassinalkhulaqi/SafiMic/releases?per_page=10" >/tmp/verify-gh-releases.json 2>/dev/null; then
+    rel=$(python3 - <<'PYEOF'
+import json
+rels = json.load(open("/tmp/verify-gh-releases.json"))
+pre = [r for r in rels if r.get("prerelease")]
+if not pre:
+    print("none")
+else:
+    r = pre[0]
+    names = {a["name"] for a in r.get("assets", [])}
+    need = {"SHA256SUMS"}
+    have_exe = any(n.endswith("x64-setup.exe") for n in names)
+    have_apk = any(n.endswith(".apk") for n in names)
+    print(f"{r['tag_name']} exe={have_exe} apk={have_apk} sums={'SHA256SUMS' in names} assets={sorted(names)}")
+PYEOF
+)
+    case "$rel" in
+      none) blocked_item "no pre-release exists yet (public API)" ;;
+      *exe=True*apk=True*sums=True*) pass "pre-release complete: $rel" ;;
+      *) fail_item "latest pre-release is incomplete: $rel" ;;
+    esac
+  else
+    blocked_item "GitHub public API checks unavailable (rate limit?)"
+  fi
 else
-  blocked_item "GitHub CLI is not authenticated: CI status and pre-release cannot be checked"
+  blocked_item "GitHub CLI is not authenticated and public API is unreachable: CI status and pre-release cannot be checked"
 fi
 
 echo

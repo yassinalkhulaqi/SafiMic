@@ -241,3 +241,40 @@ Decision: keep every assertion unchanged and run the suite with `-- --test-threa
 covers transient host jitter without accepting a slow or xrun-producing chain.
 Consequences: the full workspace suite takes ~90 s instead of ~40 s on 2 cores, and the timing
 verdict is meaningful on small runners.
+
+## ADR-022 - Make CI/CD actually green: Windows compile, action bumps, deny schema, bundles
+2026-12-24 - Accepted
+Context: after the stack merged to main (PRs #29-#37) every workflow on main failed: CI clippy
+(missing WebKit/ALSA dev packages in the clippy job), CI Windows build/test and the Release
+Windows job (E0382 use of moved value `recording` in the non-Linux cfg branch of
+`virtual_mic_info`, only compiled off Linux), Android + Release android job
+(`android-actions/setup-android@v3` no longer resolves; v4 works), Security gitleaks
+(`taiki-e/install-action@gitleaks` cannot resolve version `gitleaks`) and cargo-deny (config
+written for the pre-0.19 schema: `vulnerability`/`unmaintained`/`unsound` severity keys removed).
+The v0.2.0 pre-release consequently contained only the Linux .deb/.AppImage.
+Decision: (1) fix the moved-value bug and rename the unused-on-Windows state parameter;
+verified with `cargo check --target x86_64-pc-windows-gnu`. (2) Install the same apt
+dependencies in the clippy job as in test/build. (3) Bump setup-android to v4 in android.yml and
+release.yml. (4) Install a pinned gitleaks v8.30.1 binary directly in the security workflow.
+(5) Migrate deny.toml to the current schema (scope-based unmaintained/unsound, one documented
+ignore for the unmaintained rustls-pemfile used only on our own PEM files) and mark workspace
+crates `publish = false` so path dependencies are not flagged as wildcards. (6) Remove the
+Linux-only `bundle.targets` from tauri.conf.json and pass explicit `--bundles` (nsis on
+Windows, deb+appimage on Linux) in release.yml so the Windows setup .exe is built.
+Consequences: CI, Android, Security and Release are expected green on the fix branch and on a
+new v0.2.1 tag; all feature branches merged to main were deleted locally and remotely.
+Release follow-up (same day): the v0.2.1 tag built the Windows .exe but its Android job failed
+because GitHub Actions passes unset secrets as empty strings, so `SAFIMIC_KEYSTORE=""` created
+an invalid signing config; the Gradle check now treats blank as absent. v0.2.2 is tagged from
+the fix commit for a complete release (exe + apk + deb + AppImage + SHA256SUMS).
+The v0.2.2 Android release job still failed before Gradle output while the identical Android CI
+job passed, pointing at the signing-secret env handling; the release job now decodes the secret
+only if `keytool -list` accepts it and otherwise falls back to debug signing with a warning, so
+a malformed secret can never break the release again (v0.2.3).
+Windows phone-link hang (same day, found via Wine): accepted sockets inherit the listener's
+non-blocking mode on Windows, so every phone connection failed its handshake with WouldBlock
+and the client waited forever (the latency test had no read timeout, hanging the CI Windows
+test job). The accept loop now forces accepted streams blocking, `local_addresses` no longer
+shells out to `hostname -I` off Unix (UDP routing lookup fallback), and the latency test client
+uses a 10 s read timeout. All net tests pass under Wine on the Windows build; v0.2.4 carries
+the fix to the downloadable Windows .exe.

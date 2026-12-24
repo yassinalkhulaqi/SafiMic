@@ -16,7 +16,8 @@ New in this run:
 | 28 | `android/app` | T6.1/T6.2 Android app (pairing, foreground service, UI, tests) | done (lint clean, release APK 301,021 bytes) | yes |
 | 29 | `ci/phone-release` | T7.3/T7.4 APK in the release workflow, UI tests in CI | done (workflows edited) | yes |
 | 30 | `docs/phone-final` | T6.4/T8.3 docs, manual tests, final report, `scripts/verify_done.sh` | done locally | yes |
-| 31 | `final/checks` | CPU figures, checksums, serialized soak tests, final pass | done locally | yes |
+| 31 | `final/checks` | CPU figures, checksums, serialized soak tests, final pass | merged (PR #37), branch deleted | yes |
+| 32 | `ci/fix-all` | CI/CD fixes + Windows phone-link fix (ADR-022); v0.2.4 release complete | done, CI all green | yes |
 
 ## Branch order (stacked)
 
@@ -80,5 +81,8 @@ Linux, Windows and Android builds.
 
 - `gh` token invalid: cannot open PRs or read CI from this server. Branches are pushed over
   SSH; the user opens/merges and checks the runs.
-- The `v0.2.0` tag was pushed from `final/checks` to trigger `.github/workflows/release.yml`;
-  its CI verdict and pre-release assets must be checked on GitHub (the `gh` token here is invalid).
+- Pre-release `v0.2.4` is published and complete (Windows .exe, Android .apk, Linux
+  .deb/.AppImage, `SHA256SUMS`), verified via the public GitHub API; the superseded
+  v0.2.0-v0.2.3 pre-releases await deletion by the maintainer (needs a valid token).
+- All merged stacked branches were deleted locally and remotely; only `main`, `ci/fix-all`
+  and dependabot branches remain.

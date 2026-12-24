@@ -62,12 +62,15 @@ see ADR-021). Local installers in `dist/` are accompanied by `dist/SHA256SUMS`.
 
 ## What does not work or is not verified
 
-- **CI verdicts**: workflows were updated (Android lint/APKs, UI tests, APK in the release)
-  but cannot be observed from this server - the `gh` token is invalid.
-- **Pre-release**: the `v0.2.0` tag is pushed from the final branch to trigger
-  `.github/workflows/release.yml` (Windows .exe, Linux .deb/.AppImage, Android .apk and
-  `SHA256SUMS`). Its outcome cannot be read from this server because the `gh` token is invalid;
-  check the Releases and Actions tabs on GitHub.
+- **CI/CD (verified 2026-12-24 via the public GitHub API)**: on `ci/fix-all` and tag `v0.2.4`,
+  CI (fmt, clippy, Linux + Windows tests/builds, Playwright UI), Android (tests, lint, APKs),
+  Security (audit, deny, gitleaks) and Release all completed **success**. The earlier main and
+  v0.2.0-v0.2.3 runs failed (see ADR-022) and are superseded by v0.2.4.
+- **Pre-release v0.2.4** (complete, verified): `SafiMic_0.1.0_x64-setup.exe` (13,234,559 bytes),
+  `SafiMic-v0.2.4.apk` (301,021 bytes), `SafiMic_0.1.0_amd64.deb`,
+  `SafiMic_0.1.0_amd64.AppImage` and `SHA256SUMS`. Copies are in `dist/` here and verify
+  against `checksums/SHA256SUMS`. The incomplete v0.2.0-v0.2.3 pre-releases remain on GitHub
+  for the maintainer to delete (needs an authenticated token).
 - **Windows runtime**: the code is cross-platform and CI builds it; nothing can run on
   Windows here. The installer is CI-only.
 - **A real phone**: the Android app was built, linted and unit-tested, never installed on a
@@ -84,8 +87,7 @@ see ADR-021). Local installers in `dist/` are accompanied by `dist/SHA256SUMS`.
 | Item | Why | What unblocks it |
 |---|---|---|
 | Opening the PRs | `gh` token invalid; only SSH git works | The maintainer opens the PRs from the pushed branches |
-| CI status of the final branch | Same invalid token | Check the Actions tab after pushing |
-| Verifying the pre-release built by the tag | `gh` token invalid; the `v0.2.0` tag was pushed but its workflow run and assets cannot be read here | Check the Actions/Releases tabs on GitHub (or re-run the Release workflow) |
+| Merging `ci/fix-all` and deleting superseded pre-releases v0.2.0-v0.2.3 | `gh` token invalid for write operations (reads work via the public API, which is how the green runs above were verified) | Maintainer merges the PR from the pushed branch and deletes the old pre-releases |
 | Real phone / Wi-Fi / Windows / audible tests | No hardware here | `docs/MANUAL_TESTS.md` (MT-04..MT-18) |
 
 ## Merge order (stacked, oldest first)
@@ -97,6 +99,9 @@ The earlier stack is already merged into `main` (PRs #29-#33). Only this run's s
 3. `ci/phone-release` - UI tests in CI, APK in the release workflow, Playwright harness move
 4. `docs/phone-final` - READMEs, manual tests, this report, `scripts/verify_done.sh`
 5. `final/checks` - CPU figures, `dist/SHA256SUMS`, serialized soak tests, final README/report pass
+6. `ci/fix-all` - CI/CD fixes (ADR-022) and the Windows phone-link fix; all CI green, v0.2.4 released
 
-Each branch contains everything below it; merging `final/checks` and fast-forwarding the
-rest is equivalent. Never merged by the agent.
+All stacked branches above (1-5) are merged into `main` and deleted; only `main`, `ci/fix-all`
+and dependabot branches remain.
+
+Merging `ci/fix-all` into `main` is the only step left for the maintainer. Never merged by the agent.

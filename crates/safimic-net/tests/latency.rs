@@ -25,6 +25,9 @@ fn connect(port: u16, fingerprint: &str) -> StreamOwned<ClientConnection, TcpStr
     let name = ServerName::try_from("localhost").unwrap();
     let conn = ClientConnection::new(config, name).expect("client connection");
     let sock = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+    // Bound every client read so a broken server handshake fails this test
+    // quickly instead of hanging the whole test job (see loopback.rs).
+    sock.set_read_timeout(Some(Duration::from_secs(10))).ok();
     sock.set_nodelay(true).ok();
     StreamOwned::new(conn, sock)
 }

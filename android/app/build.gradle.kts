@@ -19,7 +19,7 @@ android {
         // CI passes a real keystore through secrets; without one the release
         // APK is signed with the debug key so it is always installable. It is
         // then clearly labeled as debug-signed in the README and the release.
-        val keystore = System.getenv("SAFIMIC_KEYSTORE")
+        val keystore = System.getenv("SAFIMIC_KEYSTORE")?.takeIf { it.isNotBlank() }
         if (keystore != null) {
             create("release") {
                 storeFile = file(keystore)

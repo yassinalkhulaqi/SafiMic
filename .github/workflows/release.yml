@@ -57,7 +57,7 @@ jobs:
             Verify every download against `SHA256SUMS` before installing.
           releaseDraft: false
           prerelease: true
-          args: --target ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}
+          args: --target ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }} --bundles ${{ runner.os == 'Windows' && 'nsis' || 'deb,appimage' }}
 
   android:
     name: android APK
@@ -68,7 +68,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install SDK packages
         run: |
           yes | sdkmanager --licenses > /dev/null || true
@@ -84,9 +84,19 @@ jobs:
           SAFIMIC_KEY_ALIAS: ${{ secrets.SAFIMIC_KEY_ALIAS }}
           SAFIMIC_KEY_PASSWORD: ${{ secrets.SAFIMIC_KEY_PASSWORD }}
         run: |
+          # Use the signing secret only if it really is a usable keystore;
+          # a missing/malformed secret must not break the release (the APK
+          # is then debug-signed, as documented in the README).
           if [ -n "$SAFIMIC_KEYSTORE" ]; then
-            printf '%s' "$SAFIMIC_KEYSTORE" | base64 -d > "$RUNNER_TEMP/safimic.keystore"
-            export SAFIMIC_KEYSTORE="$RUNNER_TEMP/safimic.keystore"
+            if printf '%s' "$SAFIMIC_KEYSTORE" | base64 -d > "$RUNNER_TEMP/safimic.keystore" 2>/dev/null \
+               && keytool -list -keystore "$RUNNER_TEMP/safimic.keystore" \
+                    -storepass "$SAFIMIC_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+              export SAFIMIC_KEYSTORE="$RUNNER_TEMP/safimic.keystore"
+              echo "Using the release signing keystore from secrets."
+            else
+              echo "::warning::SAFIMIC_KEYSTORE secret is not a usable keystore; falling back to debug signing."
+              unset SAFIMIC_KEYSTORE SAFIMIC_KEYSTORE_PASSWORD SAFIMIC_KEY_ALIAS SAFIMIC_KEY_PASSWORD
+            fi
           fi
           gradle -p android :app:assembleRelease --no-daemon --stacktrace
           cp android/app/build/outputs/apk/release/app-release.apk \
