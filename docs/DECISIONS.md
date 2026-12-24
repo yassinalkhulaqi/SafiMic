@@ -263,3 +263,7 @@ Linux-only `bundle.targets` from tauri.conf.json and pass explicit `--bundles` (
 Windows, deb+appimage on Linux) in release.yml so the Windows setup .exe is built.
 Consequences: CI, Android, Security and Release are expected green on the fix branch and on a
 new v0.2.1 tag; all feature branches merged to main were deleted locally and remotely.
+Release follow-up (same day): the v0.2.1 tag built the Windows .exe but its Android job failed
+because GitHub Actions passes unset secrets as empty strings, so `SAFIMIC_KEYSTORE=""` created
+an invalid signing config; the Gradle check now treats blank as absent. v0.2.2 is tagged from
+the fix commit for a complete release (exe + apk + deb + AppImage + SHA256SUMS).
