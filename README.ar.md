@@ -79,7 +79,7 @@ SafiMic أداة حرة ومفتوحة المصدر لتنقية الميكرو�
 
 <p>
 <a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="تنزيل لويندوز (.exe)"></a>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.4.apk"><img src="downloads/android-download.png" width="150" alt="تنزيل لأندرويد (.apk)"></a>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="150" alt="تنزيل لأندرويد (.apk)"></a>
 </p>
 
 ### لينكس (64 بت)
