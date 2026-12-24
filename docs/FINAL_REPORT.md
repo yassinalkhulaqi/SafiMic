@@ -1,68 +1,102 @@
-# SafiMic overnight run - final report
+# SafiMic final report
 
-2026-12-22/23, autonomous run on `yassin-vps` (Ubuntu 24.04, 2 vCPU, 7.9 GiB RAM).
-Scope: the whole desktop product (Linux + Windows), no Android work.
-The test environment has no microphone, speakers or display; Xvfb was used for the UI, PipeWire was
-installed to test the virtual microphone, and everything audible stays a manual test.
+2026-12-23, autonomous run on `yassin-vps` (Ubuntu 24.04, 2 vCPU, 3.8 GiB RAM).
+Scope: the complete product - desktop (Linux + Windows) and the Android app - with the phone
+as a normal audio source. The test environment has no microphone, speakers, display, phone or
+Windows; Xvfb is used for the UI and everything audible or physical is a manual test.
 
 ## What works (verified on this server)
 
-- **Core denoising**: DeepFilterNet3 (vendored, pinned) and RNNoise behind one trait, with the full
-  toggleable DSP chain. Benchmarked on a pinned 45-case set (LibriSpeech dev-clean x 5 degradation
-  classes at 5 dB SNR, ESC-50 noise): raw PESQ 1.342 / STOI 0.795 / DNSMOS OVR 1.75, DeepFilterNet3
+### Desktop
+
+- **Core denoising**: DeepFilterNet3 (vendored, pinned) and RNNoise behind one trait, with the
+  full toggleable DSP chain. On the pinned 45-case set (LibriSpeech x 5 degradation classes at
+  5 dB SNR, ESC-50 noise): raw PESQ 1.342 / STOI 0.795 / DNSMOS OVR 1.75, DeepFilterNet3
   1.696 / 0.852 / 2.75, full chain 1.652 / 0.843 / 2.47 - see `docs/BENCHMARKS.md`.
-- **Latency**: measured by cross-correlation through each chain: 10.0 ms (RNNoise), 30.0 ms (DFN3),
-  30.0 ms (tuned full chain) - all inside the 40 ms local budget.
-- **Soak**: 1-hour run processed 11.7 hours of audio with zero drift, zero non-finite samples and no
-  RSS growth (43.0 MB peak from 42.3 MB). The 8-hour run (21:52-05:52 UTC) processed 168 hours of
-  audio (21x realtime): 0 drift, 0 non-finite samples, RSS 42.7 -> 43.6 MB (+0.91 MB).
-- **Real-time engine** (`safimic-audio`): cpal capture/playback, lock-free rings, xrun counters,
-  device-error recovery, graceful shutdown, fake device for tests; the audio callbacks are proven
-  allocation-free by a counting-allocator test.
-- **Linux virtual microphone**: created/cleaned up through `pactl` with crash-safe state, and
-  verified end to end on real PipeWire 1.0.5 - a signal was captured, processed and recorded back
-  from `SafiMic_Microphone` (RMS -24 dBFS, dominant 157 Hz matching the source).
-- **Desktop app** (Tauri v2): one main screen (power, devices, strength, meters, before/after,
-  presets, stage toggles), English/Arabic with RTL, dark/light, tray menu, persisted settings,
-  first-run wizard. Real screenshots in `docs/screenshots/`; Playwright tests (mocked bridge) and
-  axe-core (no serious violations) pass.
-- **Packaging**: `SafiMic_0.1.0_amd64.deb` (16.2 MiB) and `SafiMic_0.1.0_amd64.AppImage` (42 MB) built
-  locally; the AppImage starts on Xvfb. `.github/workflows/release.yml` builds Linux + Windows
-  installers on a `v*` tag, publishes a draft pre-release and uploads `SHA256SUMS`.
-- **Security**: `cargo audit` clean after the ringbuf upgrade; the unreachable tract-nnef advisory is
-  documented.
-- **README.md and README.ar.md** with the logo, real screenshots, install steps, app usage,
-  measured results and limitations.
+- **Latency**: 10.0 ms (RNNoise), 30.0 ms (DFN3 and the tuned full chain), all inside the
+  40 ms local budget.
+- **CPU**: the full Noisy Room chain ran at 5.51x realtime in a 7 s unpaced release soak
+  (~18.2% of one core, 9.1% of a core pair, on the 2-thread EPYC 7763 VM); the 8-hour run
+  sustained 21x (~4.8% of one core).
+- **Soak**: the 8-hour run (21:52-05:52 UTC) processed 168 hours of audio with 0 drift,
+  0 non-finite samples and RSS 42.7 -> 43.6 MB (+0.91 MB).
+- **Real-time engine**: cpal capture/playback, lock-free rings, xrun counters, device-error
+  recovery, fake device for tests; the audio callbacks are allocation-free (counting
+  allocator test).
+- **Virtual microphone**: PipeWire sink/source lifecycle verified end to end (signal
+  captured, processed, recorded back from `SafiMic_Microphone`); Windows uses a signed
+  third-party driver detected by name.
+- **Desktop app** (Tauri v2): power, source picker (microphone/phone), strength, meters,
+  before/after, presets, stage toggles, EN/AR with RTL, dark/light, tray, wizard, persisted
+  settings, plain-language errors, log file. 8 Playwright tests and axe-core pass.
 
-## What does not work or is not done
+### Phone link and Android app
 
-- **Phone as a microphone**: not implemented (the Android app was out of scope). The audio input
-  layer is a trait (`Backend`), so it can be added without touching the DSP.
-- **Windows-specific runtime behavior**: the code is cross-platform and CI builds it, but nothing
-  can be run on Windows from here. The Windows installer is only built by CI. The virtual-mic
-  detection logic is unit-tested with typical device names, not real ones.
-- **The pre-release**: no tag was pushed. The workflow is ready; the maintainer should review the
-  CI builds first (the `gh` token on this server is invalid, so no PR was opened either).
-- **Fuzzing the link parser**: blocked - there is no link parser yet.
-- **CI verdicts**: workflows were updated but cannot be observed from this server.
+- **Link protocol** (`safimic-net`): TLS 1.2/1.3 server with a self-signed certificate that
+  the phone pins by SHA-256 fingerprint (from the QR), plus a 32-byte token compared in
+  constant time. 20 ms PCM frames into an adaptive jitter buffer (60 ms target, 200 ms cap)
+  exposed as a `CaptureSource`; newest connection wins; USB via `adb reverse`.
+- **Measured buffering** (`cargo test -p safimic-net --test latency`, repeated 3x): median
+  **0.37 ms**, p95 **0.42 ms** at steady state - the buffer adds no fixed cushion when the
+  network is steady and only grows after underruns.
+- **Android app** (Kotlin, minSdk 26, target 35): QR scan or pasted code, pinned TLS client,
+  foreground service with a microphone-type notification, wake lock, mute, automatic
+  reconnect with backoff, 48 kHz capture (44.1 kHz resampled when needed), level meter,
+  connection state, USB switch, English/Arabic with RTL.
+- **Android build**: 9 JVM unit tests pass, `lintDebug`/`lintRelease` pass (warnings only),
+  release APK **301,021 bytes (0.29 MB)** - the 10 MB target is met with a large margin -
+  debug APK 1.2 MB.
+- **Desktop packaging**: `SafiMic_0.1.0_amd64.deb` (16.97 MiB, deps include
+  `pulseaudio-utils`) and `SafiMic_0.1.0_amd64.AppImage` (91.33 MiB) built and smoke-tested
+  under Xvfb.
+- **Security**: `cargo audit` reports no vulnerabilities (6 allowed unmaintained/unsound
+  warnings from the pinned tract/nnnoiseless trees, documented); the pairing parser survived
+  50,000 deterministic random inputs.
 
-## What you must test (see `docs/MANUAL_TESTS.md`)
+### Test totals
 
-Listen to it with a real microphone (MT-13), check the virtual mic in Discord/Zoom/OBS on a real
-desktop (MT-12), install the Windows driver and run the app on Windows (MT-14), unplug devices while
-it runs (MT-15), and judge the presets by ear (MT-10, MT-11). The 8-hour soak on a real desktop is
-MT-09.
+141 Rust tests (core 64, net 38, audio 16, CLI 18, DFN 5) + 8 Playwright UI tests + 9 Android
+JVM tests, all passing locally (`cargo test --workspace --all-targets -- --test-threads=1`;
+serial execution avoids CPU contention between the real-time soak tests on a 2-core box -
+see ADR-021). Local installers in `dist/` are accompanied by `dist/SHA256SUMS`.
 
-## Merge order (oldest first)
+## What does not work or is not verified
 
-Previous run (still unmerged): `docs/phase0-foundation`, `ci/rust-linux`, `ci/windows`, `ci/android`,
-`ci/security`, `core/skeleton`, `core/wav-cli`, `core/rnnoise`, `core/deepfilternet`,
-`core/dsp-chain`.
+- **CI verdicts**: workflows were updated (Android lint/APKs, UI tests, APK in the release)
+  but cannot be observed from this server - the `gh` token is invalid.
+- **Pre-release**: the `v0.2.0` tag is pushed from the final branch to trigger
+  `.github/workflows/release.yml` (Windows .exe, Linux .deb/.AppImage, Android .apk and
+  `SHA256SUMS`). Its outcome cannot be read from this server because the `gh` token is invalid;
+  check the Releases and Actions tabs on GitHub.
+- **Windows runtime**: the code is cross-platform and CI builds it; nothing can run on
+  Windows here. The installer is CI-only.
+- **A real phone**: the Android app was built, linted and unit-tested, never installed on a
+  device. Wi-Fi latency, background survival and battery behavior are MT-16/MT-17.
+- **Wi-Fi latency**: the 120 ms phone budget is unmeasured (only the 0.4 ms local buffering
+  is measured); the network part needs a real phone (MT-17).
+- **Fuzzing**: `cargo-fuzz` needs nightly, which is not installed; the deterministic
+  50,000-input property test covers the pairing parser instead.
+- The `AppImage` grew from 42 MB to 91 MB after the phone/TLS dependencies and the current
+  Tauri bundler; it still starts.
 
-This run: `core/bench`, `core/latency`, `core/soak`, `core/preset-tuning`, `linux/rt-engine`,
-`linux/virtmic`, `linux/app`, `windows/rt-engine`, `windows/virtmic`, `ui/shell`, `ui/wizard`,
-`packaging/linux`, `hardening/security`, `hardening/robustness`, `hardening/virtmic-routing`,
-`docs/final`.
+## BLOCKED (and why)
 
-Every branch is stacked on the previous one; merge them in that order (or merge `docs/final` and
-fast-forward everything). Never merged by the agent.
+| Item | Why | What unblocks it |
+|---|---|---|
+| Opening the PRs | `gh` token invalid; only SSH git works | The maintainer opens the PRs from the pushed branches |
+| CI status of the final branch | Same invalid token | Check the Actions tab after pushing |
+| Verifying the pre-release built by the tag | `gh` token invalid; the `v0.2.0` tag was pushed but its workflow run and assets cannot be read here | Check the Actions/Releases tabs on GitHub (or re-run the Release workflow) |
+| Real phone / Wi-Fi / Windows / audible tests | No hardware here | `docs/MANUAL_TESTS.md` (MT-04..MT-18) |
+
+## Merge order (stacked, oldest first)
+
+The earlier stack is already merged into `main` (PRs #29-#33). Only this run's stack remains:
+
+1. `net/protocol` - encrypted phone link + desktop phone source
+2. `android/app` - the Android app
+3. `ci/phone-release` - UI tests in CI, APK in the release workflow, Playwright harness move
+4. `docs/phone-final` - READMEs, manual tests, this report, `scripts/verify_done.sh`
+5. `final/checks` - CPU figures, `dist/SHA256SUMS`, serialized soak tests, final README/report pass
+
+Each branch contains everything below it; merging `final/checks` and fast-forwarding the
+rest is equivalent. Never merged by the agent.

@@ -326,6 +326,38 @@ mod tests {
     }
 
     #[test]
+    fn parser_survives_random_input() {
+        // A deterministic fuzz loop standing in for cargo-fuzz (which needs
+        // nightly): no byte string may panic the parser, with or without the
+        // scheme prefix.
+        let alphabet: &[u8] = b"safimic:/?&=%vhostpornameftk0123456789abcdefABCDEF%+ \x00\xff";
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let mut text = String::new();
+        for round in 0..50_000 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            text.clear();
+            if round % 2 == 0 {
+                text.push_str("safimic://pair?");
+            }
+            let len = (state % 160) as usize;
+            let mut x = state;
+            for _ in 0..len {
+                x = x.wrapping_mul(6364136223846793005).wrapping_add(1);
+                let token = alphabet[(x >> 33) as usize % alphabet.len()];
+                if token < 0x80 {
+                    text.push(token as char);
+                } else {
+                    // Non-ASCII input too (percent-decoded names).
+                    text.push('\u{1f600}');
+                }
+            }
+            let _ = PairingInfo::from_uri(&text);
+        }
+    }
+
+    #[test]
     fn percent_codec() {
         assert_eq!(percent_decode(&percent_encode("a b&c=d %")), "a b&c=d %");
         assert_eq!(percent_encode("192.168.1.2:47820"), "192.168.1.2:47820");

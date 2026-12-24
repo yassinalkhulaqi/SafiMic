@@ -40,26 +40,35 @@ VB-CABLE path and confirm it is detected instead.
 
 Setup: Android 8+ phone and desktop on the same Wi-Fi.
 
-1. Desktop: enable "Phone microphone" → a QR appears.
-2. Phone: open the app, scan the QR.
-Expected: connection state becomes "connected" within 3 s; the phone level meter moves.
-3. Speak 30 s; watch the desktop meter and listen in a recorder app.
+1. Desktop app: choose **Phone** as the source; a QR code appears.
+2. Phone: open the app, press **Scan QR code**, scan it (or paste the link under "Enter code").
+Expected: the phone shows "Connected" within 3 s; the phone level meter moves when you speak;
+the desktop phone chip turns green and shows the phone model.
+3. Speak 30 s; watch the desktop meter.
 Expected: intelligible voice, no dropouts.
-4. Kill Wi-Fi on the phone for 5 s and restore. Expected: automatic reconnect.
-5. Try scanning the QR with a phone that has the wrong app/token. Expected: connection refused.
+4. Turn Wi-Fi off on the phone for 5 s and on again. Expected: automatic reconnect (the
+   phone shows "Reconnecting" then "Connected").
+5. Press **New code** on the desktop. Expected: the old phone connection drops and cannot
+   reconnect; scanning the new QR works again.
 
 ## MT-05 - Phone pairing over USB (adb)
 
-1. Enable USB debugging on the phone, connect the cable.
-2. Desktop: choose the USB mode in the phone source panel.
-Expected: the desktop runs `adb forward`, the phone connects to localhost, audio flows with
-lower jitter than Wi-Fi.
+1. Enable USB debugging on the phone, connect the cable, accept the RSA prompt.
+2. Desktop: press **USB cable** in the phone panel.
+Expected: the panel says "USB ready: adb reverse ...", the phone (USB mode on) connects to
+127.0.0.1 and audio flows with lower jitter than Wi-Fi.
+3. Unplug the cable. Expected: the phone retries; on replug it reconnects (press USB again if
+   the reverse forward was lost).
 
 ## MT-06 - Android APK on a real device
 
-1. Install the CI artifact APK (`adb install -r safimic-debug.apk`).
-2. Check the system settings → Apps → SafiMic → Permissions.
-Expected: microphone only, no internet permission. Check `About` → APK size < 10 MB.
+1. Install the release APK (`adb install -r SafiMic-<tag>.apk`; debug-signed unless release
+   secrets are configured).
+2. Settings -> Apps -> SafiMic -> Permissions. Expected: microphone, camera (QR only),
+   notifications (Android 13+); no location, contacts or storage.
+3. Check the download size. Expected: release APK < 10 MB (measured 0.29 MB here).
+4. Open the app in English and in Arabic (language button). Expected: Arabic lays out RTL,
+   every string is translated, no missing resources.
 
 ## MT-07 - Arabic UI and RTL
 
@@ -146,3 +155,37 @@ playback underruns after warm-up; Ctrl+C exits cleanly.
    input cannot follow the playback rate you get "This device cannot run at the required
    sample rate" instead of garbled audio.
 4. Check `~/.config/io.safimic.desktop/safimic.log` for the lifecycle lines.
+
+## MT-16 - Android background streaming
+
+Setup: paired phone and desktop.
+
+1. Start the microphone in the app, then press Home (or lock the screen) for 10 minutes.
+Expected: the notification shows "Sending to <desktop>", the desktop keeps receiving audio
+(the meter moves when you speak), and the process survives.
+2. Swipe the app away (recents). Expected: the service keeps running (the notification
+   remains), or restarts within a few seconds.
+3. Press Stop in the notification. Expected: streaming stops, the notification disappears.
+4. On a Xiaomi/Samsung/Huawei phone, disable battery optimization for SafiMic if step 1
+   fails; record the model and what was needed.
+
+## MT-17 - Phone latency and audio quality over Wi-Fi
+
+Setup: phone, desktop, speakers with the virtual mic in a recorder, same Wi-Fi.
+
+1. Make a sharp sound (clap) near the phone while recording the desktop's virtual mic output
+   and the phone directly. Measure the offset between the two recordings.
+Expected: round trip <= 120 ms (the DSP alone is 30 ms; the jitter buffer measured 0.4 ms
+on localhost).
+2. Walk 5 m away from the router with the phone. Expected: occasional underruns are absorbed
+   by the growing jitter cushion (the UI shows buffered ms), no robotic artifacts.
+3. Speak for 30 min. Expected: no crash, stable level, no growing delay.
+
+## MT-18 - Phone link security
+
+1. With the phone paired, press **New code** and try to reconnect from the old phone state.
+Expected: refused ("unauthorized" in the desktop log).
+2. Scan the QR with a generic QR reader. Expected: it only shows the `safimic://pair` link
+   (the token is visible in it - treat the code like a password while it is on screen).
+3. Check the desktop log after a wrong-token attempt. Expected: "rejected ... wrong pairing
+   token" and an increasing auth_failures counter.
