@@ -74,6 +74,14 @@ SafiMic أداة حرة ومفتوحة المصدر لتنقية الميكرو�
 [صفحة الإصدارات](https://github.com/yassinalkhulaqi/SafiMic/releases). كل إصدار يتضمن ملف
 `SHA256SUMS` - تحقق من التنزيل قبل التثبيت.
 
+**اضغط أيقونة لتنزيل ذلك الإصدار مباشرة** (ملفات v0.2.4 محفوظة أيضًا في
+[`downloads/`](downloads/) مع بصماتها):
+
+<p>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/downloads/v0.2.4/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="تنزيل لويندوز (.exe)"></a>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/downloads/v0.2.4/downloads/SafiMic-v0.2.4.apk"><img src="downloads/android-download.png" width="150" alt="تنزيل لأندرويد (.apk)"></a>
+</p>
+
 ### لينكس (64 بت)
 
 - ملف **`.deb`** (دبيان/أوبنتو): `sudo apt install ./SafiMic_0.1.0_amd64.deb`

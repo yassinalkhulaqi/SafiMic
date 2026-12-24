@@ -74,6 +74,14 @@ Installers are built by GitHub Actions on a version tag and published as a pre-r
 [Releases page](https://github.com/yassinalkhulaqi/SafiMic/releases). Each release includes a
 `SHA256SUMS` file - verify your download before installing.
 
+**Click an icon to download that version directly** (v0.2.4 binaries are also committed in
+[`downloads/`](downloads/) with their checksums):
+
+<p>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/downloads/v0.2.4/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="Download for Windows (.exe)"></a>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/downloads/v0.2.4/downloads/SafiMic-v0.2.4.apk"><img src="downloads/android-download.png" width="150" alt="Download for Android (.apk)"></a>
+</p>
+
 ### Linux (x64)
 
 - **`.deb`** (Debian/Ubuntu): `sudo apt install ./SafiMic_0.1.0_amd64.deb`
