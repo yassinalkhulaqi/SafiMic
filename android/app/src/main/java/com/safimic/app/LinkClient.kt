@@ -121,7 +121,7 @@ class LinkClient(
         val peer = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
             ?: throw CertificateException("the desktop sent no certificate")
         val actual = sha256Hex(peer.encoded)
-        if (actual != pairing.fingerprint) {
+        if (actual != pairing.fingerprint.lowercase()) {
             throw CertificateException("certificate fingerprint mismatch")
         }
 
@@ -129,7 +129,11 @@ class LinkClient(
         val input = DataInputStream(ssl.inputStream)
         sendHello(output, pairing)
         readReply(input)
-        ssl.soTimeout = 0
+        // Keep a socket timeout during streaming too: with no timeout a
+        // half-open connection (Wi-Fi drop, desktop sleep) blocks writes
+        // forever and the auto-reconnect never runs. The 4 s heartbeat
+        // frame makes a dead link surface within about two beats.
+        ssl.soTimeout = STREAM_TIMEOUT_MS
 
         listener.onState(State.CONNECTED, "$host:${pairing.port}")
         var lastSend = System.currentTimeMillis()
@@ -193,6 +197,7 @@ class LinkClient(
         private const val QUEUE_FRAMES = 25
         private const val CONNECT_TIMEOUT_MS = 5000
         private const val HANDSHAKE_TIMEOUT_MS = 8000
+        private const val STREAM_TIMEOUT_MS = 10000
         private const val HEARTBEAT_MS = 4000L
 
         internal fun uint32(value: Int): ByteArray = byteArrayOf(

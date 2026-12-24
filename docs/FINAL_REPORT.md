@@ -105,3 +105,15 @@ All stacked branches above (1-5) are merged into `main` and deleted; only `main`
 and dependabot branches remain.
 
 Merging `ci/fix-all` into `main` is the only step left for the maintainer. Never merged by the agent.
+
+## Addendum 2026-12-24 - connection and virtual-mic fixes (v0.2.5)
+
+Reported problems and code-level causes fixed on `fix/connections-vmic` (ADR-023):
+the Linux virtual microphone now exists from app launch until quit (not only while cleaning),
+Windows virtual-device detection covers Virtual Audio Cable / SteelSeries Sonar / generic
+virtual endpoints with explicit output-selection guidance, the pairing QR code uses a ranked
+physical LAN address (Docker/VM/VPN/CGNAT filtered) with a user picker in the phone panel, the
+desktop attempts a Windows Firewall rule for the phone port with a plain-language hint, and the
+Android client keeps a stream timeout so Wi-Fi drops reconnect in seconds. Verified locally
+(workspace tests, Windows cross-check, Wine-era net tests unaffected, Android lint/tests,
+Playwright incl. the picker, PipeWire launch E2E). Real Windows/phone checks: MT-19/MT-20.

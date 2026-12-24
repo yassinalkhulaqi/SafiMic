@@ -33,6 +33,8 @@ pub struct Settings {
     pub phone_port: u16,
     /// Pair over USB (`adb reverse`) instead of Wi-Fi.
     pub phone_usb: bool,
+    /// Preferred LAN address for the pairing QR code (empty = auto-detect).
+    pub phone_host: String,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             source: "mic".to_string(),
             phone_port: DEFAULT_PORT,
             phone_usb: false,
+            phone_host: String::new(),
         }
     }
 }
@@ -310,12 +313,46 @@ fn save_pairing(app: &AppHandle, pairing: &PairingInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// The address the phone should connect to for the chosen transport.
-fn pairing_host(usb: bool) -> String {
+/// The address the phone should connect to for the chosen transport: the
+/// user's picked LAN address when set, otherwise the best auto-detected one.
+fn pairing_host(usb: bool, preferred: &str) -> String {
     if usb {
         return "127.0.0.1".to_string();
     }
+    if !preferred.is_empty()
+        && safimic_net::local_addresses()
+            .iter()
+            .any(|a| a == preferred)
+    {
+        return preferred.to_string();
+    }
     safimic_net::primary_address().unwrap_or_else(|| "127.0.0.1".to_string())
+}
+
+/// Creates the Linux virtual microphone if enabled, drops it if disabled.
+/// The device must exist whenever the app runs (tray included), not only
+/// while the engine processes audio — otherwise it vanishes from the
+/// system's recording settings the moment the user presses stop.
+#[cfg(target_os = "linux")]
+fn ensure_virtual_mic(state: &AppState, enabled: bool) -> Result<(), String> {
+    let mut guard = state.virtual_mic.lock().map_err(|e| e.to_string())?;
+    if enabled {
+        if guard.is_none() {
+            let mic = safimic_audio::pipewire::VirtualMic::create(Box::new(
+                safimic_audio::pipewire::ShellRunner::default(),
+            ))
+            .map_err(|e| format!("cannot create the virtual microphone: {e}"))?;
+            *guard = Some(mic);
+        }
+    } else {
+        *guard = None;
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn ensure_virtual_mic(_state: &AppState, _enabled: bool) -> Result<(), String> {
+    Ok(())
 }
 
 /// Starts (or restarts) the phone link for the given transport.
@@ -324,10 +361,16 @@ fn start_phone(
     state: &AppState,
     port: u16,
     usb: bool,
+    preferred_host: &str,
 ) -> Result<PhoneInfo, String> {
     let mut guard = state.phone.lock().map_err(|e| e.to_string())?;
+    let chosen_host = pairing_host(usb, preferred_host);
     let restart = match guard.as_ref() {
-        Some(runtime) => runtime.usb != usb || runtime.server.port() != port,
+        Some(runtime) => {
+            runtime.usb != usb
+                || runtime.server.port() != port
+                || runtime.pairing.host != chosen_host
+        }
         None => true,
     };
     if restart {
@@ -340,13 +383,36 @@ fn start_phone(
         let identity = load_or_create_identity(app)?;
         let mut pairing = load_or_create_pairing(app)?;
         let server = PhoneServer::start(&identity, pairing.token.clone(), port)?;
-        pairing.host = pairing_host(usb);
+        pairing.host = chosen_host;
         pairing.port = server.port();
         pairing.fingerprint = identity.fingerprint();
         pairing.name = hostname();
         save_pairing(app, &pairing)?;
         let qr_svg = safimic_net::qr_svg(&pairing.to_uri())?;
         let mut detail = "Wi-Fi mode.".to_string();
+        #[cfg(windows)]
+        if !usb {
+            // Best effort: an elevated run adds the inbound rule silently;
+            // otherwise tell the user exactly what to allow.
+            let rule = std::process::Command::new("netsh")
+                .args([
+                    "advfirewall",
+                    "firewall",
+                    "add",
+                    "rule",
+                    &format!(
+                        "name=SafiMic phone link dir=in action=allow protocol=TCP localport={port}"
+                    ),
+                ])
+                .output();
+            match rule {
+                Ok(out) if out.status.success() => {}
+                _ => detail.push_str(&format!(
+                    " If the phone cannot connect, allow SafiMic through Windows Firewall \
+                     (inbound TCP port {port})."
+                )),
+            }
+        }
         let mut adb_devices = Vec::new();
         if usb {
             match usb::adb_reverse(&usb::SystemRunner, server.port()) {
@@ -451,13 +517,13 @@ fn phone_start(
     state: State<'_, AppState>,
     usb_mode: bool,
 ) -> Result<PhoneInfo, String> {
-    let port = {
+    let (port, phone_host) = {
         let mut settings = state.settings.lock().map_err(|e| e.to_string())?;
         settings.phone_usb = usb_mode;
         persist(&app, &settings)?;
-        settings.phone_port
+        (settings.phone_port, settings.phone_host.clone())
     };
-    let info = start_phone(&app, &state, port, usb_mode)?;
+    let info = start_phone(&app, &state, port, usb_mode, &phone_host)?;
     log(
         &app,
         &format!("phone link started (usb: {usb_mode}, port {port})"),
@@ -471,6 +537,12 @@ fn phone_stop(app: AppHandle, state: State<'_, AppState>) -> PhoneInfo {
     stop_phone(&state)
 }
 
+/// LAN addresses the pairing QR code can point at, best candidate first.
+#[tauri::command]
+fn phone_addresses() -> Vec<String> {
+    safimic_net::local_addresses()
+}
+
 #[tauri::command]
 fn phone_info(state: State<'_, AppState>) -> PhoneInfo {
     let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
@@ -480,9 +552,13 @@ fn phone_info(state: State<'_, AppState>) -> PhoneInfo {
 
 #[tauri::command]
 fn phone_new_pairing(app: AppHandle, state: State<'_, AppState>) -> Result<PhoneInfo, String> {
-    let (port, usb) = {
+    let (port, usb, phone_host) = {
         let settings = state.settings.lock().map_err(|e| e.to_string())?;
-        (settings.phone_port, settings.phone_usb)
+        (
+            settings.phone_port,
+            settings.phone_usb,
+            settings.phone_host.clone(),
+        )
     };
     let identity = match state
         .phone
@@ -493,11 +569,15 @@ fn phone_new_pairing(app: AppHandle, state: State<'_, AppState>) -> Result<Phone
         Some(identity) => identity,
         None => load_or_create_identity(&app)?,
     };
-    let pairing =
-        PairingInfo::generate(pairing_host(usb), port, identity.fingerprint(), hostname());
+    let pairing = PairingInfo::generate(
+        pairing_host(usb, &phone_host),
+        port,
+        identity.fingerprint(),
+        hostname(),
+    );
     save_pairing(&app, &pairing)?;
     stop_phone(&state);
-    let info = start_phone(&app, &state, port, usb)?;
+    let info = start_phone(&app, &state, port, usb, &phone_host)?;
     log(&app, "new pairing code generated");
     Ok(info)
 }
@@ -522,8 +602,45 @@ fn get_settings(app: AppHandle) -> Settings {
 }
 
 #[tauri::command]
-fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
-    persist(&app, &settings)
+fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> Result<(), String> {
+    let previous = load_settings(&app);
+    persist(&app, &settings)?;
+    *state.settings.lock().map_err(|e| e.to_string())? = settings.clone();
+    #[cfg(target_os = "linux")]
+    if previous.virtual_mic != settings.virtual_mic {
+        let running = state.engine.lock().map(|e| e.is_some()).unwrap_or(false);
+        if running {
+            // The output route changes with the toggle, so restart cleanly.
+            {
+                let _lifecycle = state.lifecycle.lock().map_err(|e| e.to_string())?;
+                let engine = state.engine.lock().map_err(|e| e.to_string())?.take();
+                if let Some(engine) = engine {
+                    engine.stop();
+                }
+            }
+            start_with(&app, &state, &settings)?;
+        } else {
+            ensure_virtual_mic(&state, settings.virtual_mic)?;
+        }
+        log(
+            &app,
+            &format!(
+                "virtual microphone {}",
+                if settings.virtual_mic {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+        );
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = previous;
+    Ok(())
 }
 
 fn start_with(app: &AppHandle, state: &AppState, settings: &Settings) -> Result<(), String> {
@@ -536,20 +653,12 @@ fn start_with(app: &AppHandle, state: &AppState, settings: &Settings) -> Result<
     }
     #[cfg(target_os = "linux")]
     let output = {
-        let mut virtual_mic = state.virtual_mic.lock().map_err(|e| e.to_string())?;
+        ensure_virtual_mic(state, settings.virtual_mic)?;
         if settings.virtual_mic {
-            if virtual_mic.is_none() {
-                let mic = safimic_audio::pipewire::VirtualMic::create(Box::new(
-                    safimic_audio::pipewire::ShellRunner::default(),
-                ))
-                .map_err(|e| format!("cannot create the virtual microphone: {e}"))?;
-                *virtual_mic = Some(mic);
-            }
             // The engine plays into the default device; VirtualMic made the
             // SafiMic sink the default and restores the old one on close.
             None
         } else {
-            *virtual_mic = None;
             settings.output_device.clone()
         }
     };
@@ -557,7 +666,13 @@ fn start_with(app: &AppHandle, state: &AppState, settings: &Settings) -> Result<
     let output = settings.output_device.clone();
 
     let phone_source = if settings.source == "phone" {
-        start_phone(app, state, settings.phone_port, settings.phone_usb)?;
+        start_phone(
+            app,
+            state,
+            settings.phone_port,
+            settings.phone_usb,
+            &settings.phone_host,
+        )?;
         state
             .phone
             .lock()
@@ -589,10 +704,9 @@ fn stop_with(state: &AppState) -> Result<(), String> {
     if let Some(engine) = engine {
         engine.stop();
     }
-    #[cfg(target_os = "linux")]
-    {
-        *state.virtual_mic.lock().map_err(|e| e.to_string())? = None;
-    }
+    // The virtual microphone deliberately stays alive while the app runs
+    // (tray included) so it remains selectable in other apps' settings
+    // even with the cleaning engine stopped.
     Ok(())
 }
 
@@ -633,10 +747,7 @@ fn restart_engine(
         if let Some(engine) = engine {
             engine.stop();
         }
-        #[cfg(target_os = "linux")]
-        {
-            *state.virtual_mic.lock().map_err(|e| e.to_string())? = None;
-        }
+        // Keep the virtual microphone across restarts; start_with re-ensures it.
     }
     start_with(&app, &state, &settings)?;
     *state.settings.lock().map_err(|e| e.to_string())? = settings.clone();
@@ -847,6 +958,31 @@ pub fn run() {
             builder.build(app)?;
             let handle = app.handle().clone();
             std::thread::spawn(move || monitor_devices(handle));
+            // Create the virtual microphone up front (when enabled) so it is
+            // visible in other apps' recording settings even before the
+            // cleaning engine is turned on.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let state = handle.state::<AppState>();
+                let settings = load_settings(&handle);
+                match ensure_virtual_mic(&state, settings.virtual_mic) {
+                    Ok(()) => log(
+                        &handle,
+                        &format!(
+                            "virtual microphone {}",
+                            if settings.virtual_mic {
+                                "ready"
+                            } else {
+                                "disabled in settings"
+                            }
+                        ),
+                    ),
+                    Err(e) => log(
+                        &handle,
+                        &format!("cannot create the virtual microphone: {e}"),
+                    ),
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -865,6 +1001,7 @@ pub fn run() {
             phone_start,
             phone_stop,
             phone_info,
+            phone_addresses,
             phone_new_pairing
         ])
         .run(tauri::generate_context!())

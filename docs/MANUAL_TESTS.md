@@ -189,3 +189,24 @@ Expected: refused ("unauthorized" in the desktop log).
    (the token is visible in it - treat the code like a password while it is on screen).
 3. Check the desktop log after a wrong-token attempt. Expected: "rejected ... wrong pairing
    token" and an increasing auth_failures counter.
+
+## MT-19 - Windows: virtual device missing / phone blocked by Firewall
+
+1. Install the signed virtual audio driver (Virtual Audio Driver or VB-CABLE from the official
+   site) and reboot. In Windows Settings > Sound > Recording, confirm a virtual microphone
+   endpoint exists (e.g. "Microphone (Virtual Audio Driver)" or "CABLE Output").
+2. Open SafiMic, choose that driver device as SafiMic's **output** (Settings / Output picker),
+   press power, then select the companion recording device in Discord/Zoom/OBS.
+3. Phone pairing: if the phone shows reconnecting forever, allow SafiMic through Windows
+   Defender Firewall (inbound TCP 47820) - the phone panel says so when the automatic rule
+   could not be added. Re-scan the QR code afterwards.
+
+## MT-20 - Wrong computer address in the QR code (VPN/Docker/VM machines)
+
+Setup: desktop has Docker, a VM adapter, VPN or multiple NICs; phone cannot connect although
+the QR scans.
+
+1. Desktop phone panel: open the **Computer address** picker. Expected: physical Wi-Fi/Ethernet
+   addresses are listed first; Docker/VM/VPN addresses are excluded.
+2. Pick the address of the network the phone is on (same Wi-Fi/LAN), re-scan the QR.
+Expected: the phone connects within seconds and the desktop chip turns green.

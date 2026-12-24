@@ -11,6 +11,7 @@ const I18N = {
     sourceMic: "Microphone",
     sourcePhone: "Phone",
     phoneHint: "Open the SafiMic app on your phone, tap \"Scan QR code\" and point it at this code.",
+    phoneHost: "Computer address",
     phoneUsb: "USB cable",
     phoneWifi: "Wi-Fi",
     phoneNewCode: "New code",
@@ -70,6 +71,7 @@ const I18N = {
     sourceMic: "الميكروفون",
     sourcePhone: "الهاتف",
     phoneHint: "افتح تطبيق SafiMic على هاتفك، اضغط \"مسح رمز QR\" ووجّه الكاميرا نحو هذا الرمز.",
+    phoneHost: "عنوان الحاسوب",
     phoneUsb: "كابل USB",
     phoneWifi: "واي فاي",
     phoneNewCode: "رمز جديد",
@@ -427,6 +429,44 @@ function renderSource() {
   document.getElementById("phone-panel").hidden = !phone;
 }
 
+async function refreshPhoneHosts() {
+  if (state.phoneHostsLoaded) return;
+  state.phoneHostsLoaded = true;
+  const select = document.getElementById("phone-host");
+  if (!select) return;
+  let addresses = [];
+  try {
+    addresses = (await invoke("phone_addresses")) || [];
+  } catch (err) {
+    addresses = [];
+  }
+  const options = addresses.length ? addresses : [""];
+  select.replaceChildren(
+    ...options.map((addr) => {
+      const opt = document.createElement("option");
+      opt.value = addr;
+      opt.textContent = addr || "127.0.0.1";
+      return opt;
+    })
+  );
+  const wanted = state.settings.phone_host || "";
+  select.value = options.includes(wanted) ? wanted : options[0];
+}
+
+async function changePhoneHost() {
+  const select = document.getElementById("phone-host");
+  state.settings.phone_host = select ? select.value : "";
+  await saveSettings();
+  if (state.source === "phone") {
+    try {
+      renderPhone(await invoke("phone_start", { usbMode: !!state.settings.phone_usb }));
+      await restartIfRunning();
+    } catch (err) {
+      setStatus(friendlyError(err), "error");
+    }
+  }
+}
+
 function renderPhone(info) {
   if (!info) return;
   state.phone = info;
@@ -448,6 +488,7 @@ function renderPhone(info) {
   document.getElementById("phone-uri").textContent = info.uri || "";
   document.getElementById("phone-detail").textContent = info.detail || "";
   document.getElementById("phone-usb").textContent = info.usb ? t("phoneWifi") : t("phoneUsb");
+  if (info.running) refreshPhoneHosts();
 }
 
 async function selectSource(source) {
@@ -528,6 +569,7 @@ function registerEvents() {
   document.getElementById("source-phone").addEventListener("click", () => selectSource("phone"));
   document.getElementById("phone-usb").addEventListener("click", togglePhoneUsb);
   document.getElementById("phone-new").addEventListener("click", newPairing);
+  document.getElementById("phone-host").addEventListener("change", changePhoneHost);
   document.getElementById("output-device").addEventListener("change", onDeviceChange);
   document.getElementById("wizard-open").addEventListener("click", openWizard);
   document.getElementById("wizard-next").addEventListener("click", wizardNext);

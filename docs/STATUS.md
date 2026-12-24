@@ -17,7 +17,8 @@ New in this run:
 | 29 | `ci/phone-release` | T7.3/T7.4 APK in the release workflow, UI tests in CI | done (workflows edited) | yes |
 | 30 | `docs/phone-final` | T6.4/T8.3 docs, manual tests, final report, `scripts/verify_done.sh` | done locally | yes |
 | 31 | `final/checks` | CPU figures, checksums, serialized soak tests, final pass | merged (PR #37), branch deleted | yes |
-| 32 | `ci/fix-all` | CI/CD fixes + Windows phone-link fix (ADR-022); v0.2.4 release complete | done, CI all green | yes |
+| 32 | `ci/fix-all` | CI/CD fixes + Windows phone-link fix (ADR-022); v0.2.4 release complete | merged (PR #38), branch deleted | yes |
+| 33 | `fix/connections-vmic` | Virtual mic lives with the app; LAN address ranking + picker; Firewall hint; Android half-open reconnect (ADR-023) | done locally, pending CI/tag v0.2.5 | yes |
 
 ## Branch order (stacked)
 

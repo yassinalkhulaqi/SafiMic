@@ -278,3 +278,28 @@ test job). The accept loop now forces accepted streams blocking, `local_addresse
 shells out to `hostname -I` off Unix (UDP routing lookup fallback), and the latency test client
 uses a 10 s read timeout. All net tests pass under Wine on the Windows build; v0.2.4 carries
 the fix to the downloadable Windows .exe.
+
+## ADR-023 - Virtual mic lives with the app; pairing picks a reachable LAN address
+2026-12-24 - Accepted
+Context: users reported (a) no SafiMic device in recording settings and (b) phone pairing
+failures. Causes in code: the Linux virtual microphone was created only inside engine-start and
+destroyed on engine-stop, so with the app open but cleaning off there was no device to select;
+`primary_address()` used `hostname -I` enumeration order, which on Docker/VM/VPN machines puts
+an unreachable virtual IP in the QR code; on Windows nothing attempted a Firewall rule for the
+phone port; the Android client disabled its socket timeout after handshake, so a half-open
+(first Wi-Fi drop) connection never triggered reconnect.
+Decision: (1) Decouple the virtual mic from the engine on Linux: create it at app launch when
+enabled in settings, keep it for the app's lifetime (tray included), apply toggles immediately
+(restarting a running engine whose output route changes). Windows cannot ship a driver, so
+detection was broadened (Virtual Audio Cable, SteelSeries Sonar, generic virtual endpoints) and
+the guidance now names the output-device selection step. (2) Rank LAN addresses by physical
+interface (Wi-Fi/Ethernet first; Docker/VM/VPN/CGNAT excluded) via `ip addr` parsing with
+fallbacks, and let the user pick the computer address in the phone panel; the QR code follows
+the choice. (3) Best-effort `netsh` Firewall rule for the phone port on Windows with a plain-
+language hint when it cannot be added. (4) Android keeps a 10 s stream timeout so half-open
+links reconnect within seconds.
+Measurement: PipeWire E2E on this server - launching the desktop app with the engine off now
+creates `SafiMic` sink + `SafiMic_Microphone` source ("virtual microphone ready" in the log);
+net ranking unit tests, all workspace tests, Windows cross-check, Android lint/tests and the
+Playwright UI tests (including the address picker) pass. Real Windows/phone behaviour remains
+MT-19/MT-20.

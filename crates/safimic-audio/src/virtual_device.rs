@@ -21,6 +21,9 @@ pub enum DriverKind {
     VbCable,
     /// Voicemeeter (a virtual mixer with the same cable endpoints).
     Voicemeeter,
+    /// Any other virtual audio endpoints (Virtual Audio Cable "Line 1",
+    /// SteelSeries Sonar, generic virtual microphones/speakers).
+    GenericVirtual,
 }
 
 impl DriverKind {
@@ -30,6 +33,7 @@ impl DriverKind {
             Self::VirtualAudioDriver => "Virtual Audio Driver",
             Self::VbCable => "VB-CABLE",
             Self::Voicemeeter => "Voicemeeter",
+            Self::GenericVirtual => "Virtual audio device",
         }
     }
 
@@ -38,7 +42,8 @@ impl DriverKind {
         match self {
             Self::VirtualAudioDriver => {
                 "Install Virtual Audio Driver from https://github.com/VirtualDrivers/Virtual-Audio-Driver \
-                 (signed, MIT), reboot, then restart SafiMic."
+                 (signed, MIT), reboot, restart SafiMic, then select the Virtual Audio Driver \
+                 speaker as SafiMic's output device."
             }
             Self::VbCable => {
                 "Install VB-CABLE from https://vb-audio.com/Cable/ (official site only), reboot, \
@@ -46,6 +51,10 @@ impl DriverKind {
             }
             Self::Voicemeeter => {
                 "Voicemeeter is already installed; select its virtual input as SafiMic's output."
+            }
+            Self::GenericVirtual => {
+                "A virtual audio device is installed; select its speaker/line playback as \
+                 SafiMic's output device and apps will record from its microphone."
             }
         }
     }
@@ -72,6 +81,14 @@ pub fn classify(name: &str) -> Option<DriverKind> {
         Some(DriverKind::VbCable)
     } else if lower.contains("voicemeeter") {
         Some(DriverKind::Voicemeeter)
+    } else if lower.contains("virtual audio cable")
+        || lower.contains("steelseries sonar")
+        || lower.contains("virtual microphone")
+        || (lower.contains("line") && lower.contains("virtual"))
+    {
+        // Virtual Audio Cable ("Line 1 (Virtual Audio Cable)"), SteelSeries
+        // Sonar ("SteelSeries Sonar - AUX") and generic virtual endpoints.
+        Some(DriverKind::GenericVirtual)
     } else {
         None
     }
@@ -122,7 +139,16 @@ mod tests {
             Some(DriverKind::VirtualAudioDriver)
         );
         assert_eq!(classify("Voicemeeter Input"), Some(DriverKind::Voicemeeter));
+        assert_eq!(
+            classify("Line 1 (Virtual Audio Cable)"),
+            Some(DriverKind::GenericVirtual)
+        );
+        assert_eq!(
+            classify("SteelSeries Sonar - AUX"),
+            Some(DriverKind::GenericVirtual)
+        );
         assert_eq!(classify("Speakers (Realtek(R) Audio)"), None);
+        assert_eq!(classify("Line In (Realtek(R) Audio)"), None);
     }
 
     #[test]
@@ -149,6 +175,7 @@ mod tests {
             DriverKind::VirtualAudioDriver,
             DriverKind::VbCable,
             DriverKind::Voicemeeter,
+            DriverKind::GenericVirtual,
         ] {
             assert!(!kind.label().is_empty());
             assert!(!kind.setup_hint().is_empty());

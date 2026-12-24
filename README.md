@@ -123,6 +123,13 @@ the QR scan) and notification permissions.
 5. USB instead of Wi-Fi: enable USB debugging, plug the cable, press **USB cable** on the
    desktop (it runs `adb reverse`) and switch the phone app to USB mode.
 
+**Not connecting?** Make sure phone and desktop are on the same Wi-Fi network; if the computer
+has VPN/Docker/VM adapters, pick the right **Computer address** in the phone panel and re-scan;
+on Windows, allow SafiMic through Windows Firewall for inbound TCP port 47820 (the panel tells
+you when the automatic rule could not be added). If no virtual microphone appears in your
+recording apps on Windows, install the signed virtual audio driver (see the Windows install
+steps above), reboot, and select its speaker as SafiMic's output device.
+
 ## Use it with Discord, Zoom or OBS
 
 1. Start SafiMic and press the big power button.

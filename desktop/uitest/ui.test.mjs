@@ -45,6 +45,7 @@ async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
                   source: "mic",
                   phone_port: 47820,
                   phone_usb: false,
+                  phone_host: "",
                 };
               case "list_devices":
                 return { inputs: ["Mic A"], outputs: ["Speakers"] };
@@ -86,6 +87,8 @@ async function mockBridge(page, { firstRun = false, failStart = false } = {}) {
                   adb_available: true,
                   adb_devices: [],
                 };
+              case "phone_addresses":
+                return ["192.168.1.10", "10.0.0.5"];
               case "phone_stop":
                 return {
                   running: false,
@@ -186,6 +189,8 @@ test("phone source shows the pairing QR code", async ({ page }) => {
   await expect(page.locator("#phone-panel")).toBeVisible();
   await expect(page.locator("#phone-qr svg")).toBeVisible();
   await expect(page.locator("#phone-state")).toHaveText("Waiting for the phone");
+  await expect(page.locator("#phone-host option")).toHaveCount(2);
+  await expect(page.locator("#phone-host")).toHaveValue("192.168.1.10");
   await shot(page, "phone-pairing");
   await page.click("#source-mic");
   await expect(page.locator("#phone-panel")).toBeHidden();
