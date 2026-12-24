@@ -271,3 +271,10 @@ The v0.2.2 Android release job still failed before Gradle output while the ident
 job passed, pointing at the signing-secret env handling; the release job now decodes the secret
 only if `keytool -list` accepts it and otherwise falls back to debug signing with a warning, so
 a malformed secret can never break the release again (v0.2.3).
+Windows phone-link hang (same day, found via Wine): accepted sockets inherit the listener's
+non-blocking mode on Windows, so every phone connection failed its handshake with WouldBlock
+and the client waited forever (the latency test had no read timeout, hanging the CI Windows
+test job). The accept loop now forces accepted streams blocking, `local_addresses` no longer
+shells out to `hostname -I` off Unix (UDP routing lookup fallback), and the latency test client
+uses a 10 s read timeout. All net tests pass under Wine on the Windows build; v0.2.4 carries
+the fix to the downloadable Windows .exe.

@@ -27,10 +27,26 @@ pub use tls::Identity;
 /// Local IPv4 addresses, best candidate first (Wi-Fi/Ethernet before loopback).
 pub fn local_addresses() -> Vec<String> {
     let mut found = Vec::new();
+    // `hostname -I` is a Unix-ism; on Windows its usage text would pollute
+    // the list, so only use it there and fall back to a routing lookup.
+    #[cfg(unix)]
     if let Ok(output) = std::process::Command::new("hostname").arg("-I").output() {
         for addr in String::from_utf8_lossy(&output.stdout).split_whitespace() {
             if addr.contains('.') && !addr.starts_with("127.") && !addr.starts_with("169.254.") {
                 found.push(addr.to_string());
+            }
+        }
+    }
+    if found.is_empty() {
+        // No traffic is sent; connect() on a UDP socket only picks the
+        // outbound interface the OS would use for this destination.
+        if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") {
+            let _ = sock.connect("8.8.8.8:80");
+            if let Ok(addr) = sock.local_addr() {
+                let ip = addr.ip().to_string();
+                if !ip.starts_with("127.") && !ip.starts_with("169.254.") && ip.contains('.') {
+                    found.push(ip);
+                }
             }
         }
     }

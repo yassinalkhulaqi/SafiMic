@@ -226,6 +226,10 @@ fn accept_loop(listener: TcpListener, config: Arc<rustls::ServerConfig>, shared:
     while !shared.stop.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, peer)) => {
+                // The listener is non-blocking for polling; accepted sockets
+                // inherit that mode on Windows (unlike Linux), which would
+                // make every handshake/stream read fail with WouldBlock.
+                let _ = stream.set_nonblocking(false);
                 if shared.connections.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
                     drop(stream);
                     continue;
