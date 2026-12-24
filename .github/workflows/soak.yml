@@ -34,7 +34,7 @@ jobs:
           ./target/release/safimic-cli soak \
             --hours "${{ github.event.inputs.hours || '1' }}" \
             --json soak.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: soak-report

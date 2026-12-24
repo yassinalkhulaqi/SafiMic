@@ -93,7 +93,7 @@ jobs:
             "SafiMic-${GITHUB_REF_NAME:-dev}.apk"
       - name: Check the size limit (10 MB)
         run: test "$(stat -c %s SafiMic-*.apk)" -lt 10485760
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: safimic-android-apk
           path: SafiMic-*.apk
