@@ -715,13 +715,13 @@ fn set_strength(
 }
 
 #[tauri::command]
-fn virtual_mic_info(state: State<'_, AppState>) -> VirtualMicInfo {
+fn virtual_mic_info(_state: State<'_, AppState>) -> VirtualMicInfo {
     let platform = std::env::consts::OS.to_string();
     #[cfg(target_os = "linux")]
     {
         let runner = safimic_audio::pipewire::ShellRunner::default();
         let available = safimic_audio::pipewire::server_running(&runner);
-        let created = state
+        let created = _state
             .virtual_mic
             .lock()
             .map(|mic| mic.is_some())
@@ -746,6 +746,10 @@ fn virtual_mic_info(state: State<'_, AppState>) -> VirtualMicInfo {
         let playback = safimic_audio::virtual_device::find_playback(&devices.outputs);
         let recording = safimic_audio::virtual_device::find_recording(&devices.inputs);
         let available = playback.is_some() && recording.is_some();
+        let recording_name = recording
+            .as_ref()
+            .map(|r| r.name.clone())
+            .unwrap_or_else(|| "SafiMic Microphone".to_string());
         let detail = match (playback, recording) {
             (Some(_), Some(rec)) => format!("Applications should record from {}.", rec.name),
             _ => safimic_audio::virtual_device::DriverKind::VirtualAudioDriver
@@ -755,9 +759,7 @@ fn virtual_mic_info(state: State<'_, AppState>) -> VirtualMicInfo {
         VirtualMicInfo {
             available,
             created: false,
-            name: recording
-                .map(|r| r.name)
-                .unwrap_or_else(|| "SafiMic Microphone".to_string()),
+            name: recording_name,
             detail,
             platform,
         }

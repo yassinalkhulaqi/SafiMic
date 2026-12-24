@@ -25,10 +25,6 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "deb",
-      "appimage"
-    ],
     "category": "Music",
     "shortDescription": "Clean microphone for any app",
     "longDescription": "Makes a cheap microphone sound clear and exposes it to Discord, Zoom, OBS and browsers as a virtual microphone.",

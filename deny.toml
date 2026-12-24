@@ -2,13 +2,21 @@
 version = 2
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
-vulnerability = "deny"
-unmaintained = "warn"
+# cargo-deny >= 0.19 schema: vulnerability advisories always error; the
+# removed severity keys must not be present. unmaintained/unsound take a
+# scope: "workspace" fails only for direct workspace dependencies, keeping
+# transitive warnings from the pinned vendored tract tree visible in audits
+# without failing CI (see ADR-022).
+unmaintained = "workspace"
+unsound = "workspace"
 yanked = "deny"
 ignore = [
     # tract-nnef NNEF parser overflow; SafiMic only loads its own pinned ONNX
     # model, so NNEF is unreachable (see .cargo/audit.toml).
     "RUSTSEC-2026-0217",
+    # rustls-pemfile is unmaintained with no fixed upgrade; safimic-net only
+    # parses its own generated identity PEM files from the user config dir.
+    "RUSTSEC-2025-0134",
 ]
 
 [licenses]
@@ -32,6 +40,7 @@ exceptions = []
 [bans]
 multiple-versions = "allow"
 wildcards = "deny"
+allow-wildcard-paths = true
 highlight = "all"
 deny = []
 skip = []

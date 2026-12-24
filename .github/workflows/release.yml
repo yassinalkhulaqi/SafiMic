@@ -57,7 +57,7 @@ jobs:
             Verify every download against `SHA256SUMS` before installing.
           releaseDraft: false
           prerelease: true
-          args: --target ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}
+          args: --target ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }} --bundles ${{ runner.os == 'Windows' && 'nsis' || 'deb,appimage' }}
 
   android:
     name: android APK
@@ -68,7 +68,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install SDK packages
         run: |
           yes | sdkmanager --licenses > /dev/null || true

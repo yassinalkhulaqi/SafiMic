@@ -33,6 +33,11 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Linux system dependencies (ALSA + WebKitGTK for the desktop app)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
   test:

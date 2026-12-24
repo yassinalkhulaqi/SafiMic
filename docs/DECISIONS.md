@@ -241,3 +241,25 @@ Decision: keep every assertion unchanged and run the suite with `-- --test-threa
 covers transient host jitter without accepting a slow or xrun-producing chain.
 Consequences: the full workspace suite takes ~90 s instead of ~40 s on 2 cores, and the timing
 verdict is meaningful on small runners.
+
+## ADR-022 - Make CI/CD actually green: Windows compile, action bumps, deny schema, bundles
+2026-12-24 - Accepted
+Context: after the stack merged to main (PRs #29-#37) every workflow on main failed: CI clippy
+(missing WebKit/ALSA dev packages in the clippy job), CI Windows build/test and the Release
+Windows job (E0382 use of moved value `recording` in the non-Linux cfg branch of
+`virtual_mic_info`, only compiled off Linux), Android + Release android job
+(`android-actions/setup-android@v3` no longer resolves; v4 works), Security gitleaks
+(`taiki-e/install-action@gitleaks` cannot resolve version `gitleaks`) and cargo-deny (config
+written for the pre-0.19 schema: `vulnerability`/`unmaintained`/`unsound` severity keys removed).
+The v0.2.0 pre-release consequently contained only the Linux .deb/.AppImage.
+Decision: (1) fix the moved-value bug and rename the unused-on-Windows state parameter;
+verified with `cargo check --target x86_64-pc-windows-gnu`. (2) Install the same apt
+dependencies in the clippy job as in test/build. (3) Bump setup-android to v4 in android.yml and
+release.yml. (4) Install a pinned gitleaks v8.30.1 binary directly in the security workflow.
+(5) Migrate deny.toml to the current schema (scope-based unmaintained/unsound, one documented
+ignore for the unmaintained rustls-pemfile used only on our own PEM files) and mark workspace
+crates `publish = false` so path dependencies are not flagged as wildcards. (6) Remove the
+Linux-only `bundle.targets` from tauri.conf.json and pass explicit `--bundles` (nsis on
+Windows, deb+appimage on Linux) in release.yml so the Windows setup .exe is built.
+Consequences: CI, Android, Security and Release are expected green on the fix branch and on a
+new v0.2.1 tag; all feature branches merged to main were deleted locally and remotely.
