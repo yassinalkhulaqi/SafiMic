@@ -19,6 +19,15 @@ SafiMic أداة حرة ومفتوحة المصدر لتنقية الميكرو�
 
 بدون سحابة، بدون حساب، وبدون تتبّع: كل شيء يعمل على جهازك وعلى شبكتك المحلية.
 
+<p align="center">
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="110" alt="تنزيل لويندوز (.exe)"></a>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="110" alt="تنزيل لأندرويد (.apk)"></a><br>
+<strong>نزّل SafiMic v0.2.5:</strong>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe">ويندوز (.exe)</a> ·
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk">أندرويد (.apk)</a> ·
+<a href="downloads/">كل التنزيلات</a>
+</p>
+
 | العربية (من اليمين إلى اليسار) | الإنجليزية، داكن | الإنجليزية، فاتح |
 |---|---|---|
 | ![الشاشة الرئيسية بالعربية](docs/screenshots/main-arabic.png) | ![الشاشة الرئيسية داكنة](docs/screenshots/main-dark.png) | ![الشاشة الرئيسية فاتحة](docs/screenshots/main-light.png) |

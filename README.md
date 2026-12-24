@@ -18,6 +18,15 @@ a normal input source.
 
 No cloud, no account, no telemetry: everything runs on your machine and your local network.
 
+<p align="center">
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="110" alt="Download for Windows (.exe)"></a>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="110" alt="Download for Android (.apk)"></a><br>
+<strong>Download SafiMic v0.2.5:</strong>
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe">Windows (.exe)</a> ·
+<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk">Android (.apk)</a> ·
+<a href="downloads/">All downloads</a>
+</p>
+
 | English, dark | English, light | Arabic (RTL) |
 |---|---|---|
 | ![Main screen, dark](docs/screenshots/main-dark.png) | ![Main screen, light](docs/screenshots/main-light.png) | ![Main screen, Arabic](docs/screenshots/main-arabic.png) |
