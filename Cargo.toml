@@ -4,7 +4,7 @@ members = ["crates/safimic-core", "crates/safimic-cli", "crates/safimic-dfn", "c
 exclude = ["vendor/deepfilternet"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.6"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/yassinalkhulaqi/SafiMic"

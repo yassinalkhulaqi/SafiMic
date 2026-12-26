@@ -214,6 +214,37 @@ fn newest_connection_supersedes_the_old_one() {
 }
 
 #[test]
+fn reconnects_after_drop() {
+    let identity = Identity::generate(&["localhost".into()]).unwrap();
+    let mut server = PhoneServer::start(&identity, TOKEN.into(), 0).unwrap();
+    let source = server.source();
+
+    // First connection.
+    let mut stream = connect(server.port(), &identity.fingerprint()).unwrap();
+    assert!(send_hello(&mut stream, TOKEN, "phone-a").ok);
+    send_frame(&mut stream, &frame_signal(1));
+    drop(stream);
+
+    // Give the server a moment to observe the drop, then reconnect.
+    std::thread::sleep(Duration::from_millis(200));
+    let mut stream2 = connect(server.port(), &identity.fingerprint()).unwrap();
+    let reply = send_hello(&mut stream2, TOKEN, "phone-b");
+    assert!(reply.ok, "{:?}", reply.error);
+    send_frame(&mut stream2, &frame_signal(2));
+
+    let expected: f32 = frame_signal(2)[0] as f32 / 32768.0;
+    let mut out = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !out.contains(&expected) && Instant::now() < deadline {
+        out.clear();
+        drain(&source, 960, &mut out);
+    }
+    assert!(out.contains(&expected), "audio should flow after reconnect");
+    assert_eq!(server.status().client.as_deref(), Some("phone-b"));
+    server.stop();
+}
+
+#[test]
 fn default_port_is_stable() {
     assert_eq!(DEFAULT_PORT, 47820);
     assert_eq!(LINK_RATE, 48_000);
