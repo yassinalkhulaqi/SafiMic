@@ -60,10 +60,12 @@ class LinkService : Service(), LinkClient.Listener {
         capture = MicCapture(this)
         val started = capture?.start { frame -> client?.push(frame) } ?: false
         if (!started) {
+            AppLog.e(this, "mic", "microphone open failed")
             onState(LinkClient.State.ERROR, getString(R.string.error_no_mic))
             stopSelf()
             return START_NOT_STICKY
         }
+        AppLog.i(this, "mic", "microphone opened at ${capture?.sampleRate() ?: 0} Hz")
         acquireWakeLock()
         return START_STICKY
     }
@@ -86,6 +88,12 @@ class LinkService : Service(), LinkClient.Listener {
             LinkClient.State.CONNECTING -> getString(R.string.notif_connecting)
             LinkClient.State.CONNECTED -> getString(R.string.notif_connected, pairing?.name ?: "")
             LinkClient.State.ERROR -> getString(R.string.notif_reconnecting, detail)
+        }
+        when (state) {
+            LinkClient.State.CONNECTED -> AppLog.i(this, "link", "connected to ${pairing?.displayAddress(usb) ?: ""}")
+            LinkClient.State.ERROR -> AppLog.w(this, "link", "error: $detail")
+            LinkClient.State.CONNECTING -> AppLog.i(this, "link", "connecting")
+            LinkClient.State.IDLE -> AppLog.i(this, "link", "idle")
         }
         updateNotification(text)
     }

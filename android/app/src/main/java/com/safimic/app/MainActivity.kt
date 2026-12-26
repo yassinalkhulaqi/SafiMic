@@ -18,6 +18,8 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.google.zxing.integration.android.IntentIntegrator
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.util.Locale
 
 /**
@@ -78,6 +80,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.manual).setOnClickListener { manualEntry() }
         findViewById<Button>(R.id.forget).setOnClickListener { forget() }
         findViewById<Button>(R.id.language).setOnClickListener { toggleLanguage() }
+        findViewById<Button>(R.id.diagnostics).setOnClickListener { showDiagnostics() }
         usbSwitch.setOnCheckedChangeListener { _, checked ->
             usbMode = checked
             prefs().edit().putBoolean(USB, checked).apply()
@@ -122,7 +125,7 @@ class MainActivity : Activity() {
         val address = state.address.ifEmpty { pairing?.displayAddress(usbMode) ?: "" }
         addressText.text = when {
             state.running && state.detail.isNotEmpty() && state.state == LinkClient.State.ERROR ->
-                "${address} · ${state.detail}"
+                "${address} · ${friendlyError(state.detail)}"
             else -> address
         }
         level.progress = (state.level * 100).toInt()
@@ -134,6 +137,23 @@ class MainActivity : Activity() {
 
     private fun getColorCompat(id: Int): Int =
         if (Build.VERSION.SDK_INT >= 23) getColor(id) else resources.getColor(id)
+
+    private fun friendlyError(detail: String): String {
+        val d = detail.lowercase()
+        return when {
+            "certificate fingerprint mismatch" in d || "certificate" in d && "mismatch" in d ->
+                getString(R.string.error_cert_mismatch)
+            "bad token" in d || "refused" in d && "token" in d || "pairing" in d && "invalid" in d ->
+                getString(R.string.error_wrong_token)
+            "no route to host" in d || "unreachable" in d || "timed out" in d ||
+                "connect" in d && "failed" in d || "econnrefused" in d ||
+                "connection refused" in d || "failed to connect" in d ->
+                getString(R.string.error_unreachable)
+            "network" in d || "socket" in d || "ehostunreach" in d || "enetunreach" in d ->
+                getString(R.string.error_network)
+            else -> detail
+        }
+    }
 
     private fun onToggle() {
         if (LinkStatus.current.running) {
@@ -169,11 +189,20 @@ class MainActivity : Activity() {
     }
 
     private fun scan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+            return
+        }
+        launchScanner()
+    }
+
+    private fun launchScanner() {
         try {
             IntentIntegrator(this)
                 .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
                 .setPrompt(getString(R.string.scan_qr))
                 .setBeepEnabled(false)
+                .setOrientationLocked(false)
                 .initiateScan()
         } catch (_: Exception) {
             Toast.makeText(this, R.string.error_no_camera, Toast.LENGTH_LONG).show()
@@ -208,12 +237,14 @@ class MainActivity : Activity() {
     private fun savePairing(uri: String) {
         val parsed = Pairing.parse(uri.trim())
         if (parsed == null) {
+            AppLog.w(this, "pairing", "invalid pairing code")
             Toast.makeText(this, R.string.invalid_code, Toast.LENGTH_LONG).show()
             return
         }
         Pairing.save(this, parsed)
         pairing = parsed
         refreshPairing()
+        AppLog.i(this, "pairing", "pairing saved for ${parsed.name}")
     }
 
     private fun forget() {
@@ -230,6 +261,97 @@ class MainActivity : Activity() {
         recreate()
     }
 
+    private fun showDiagnostics() {
+        val report = diagnosticsReport()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.diag_title)
+            .setMessage(report)
+            .setPositiveButton(R.string.diag_copy) { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("SafiMic diagnostics", report))
+                Toast.makeText(this, R.string.diag_copied, Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton(R.string.diag_share_logs) { _, _ -> shareLogs() }
+            .setNegativeButton(R.string.diag_close, null)
+            .show()
+    }
+
+    private fun diagnosticsReport(): String {
+        val mic = permissionState(Manifest.permission.RECORD_AUDIO)
+        val cam = permissionState(Manifest.permission.CAMERA)
+        val notif = if (Build.VERSION.SDK_INT >= 33) {
+            permissionState(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            getString(R.string.diag_not_required)
+        }
+        val state = LinkStatus.current
+        val lastErr = if (state.detail.isEmpty()) getString(R.string.diag_none) else friendlyError(state.detail)
+        val localIp = localIpAddress() ?: getString(R.string.diag_none)
+        val paired = pairing?.displayAddress(usbMode) ?: getString(R.string.diag_none)
+        val appVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        } catch (_: Exception) { "?" }
+        return buildString {
+            appendLine("SafiMic Android diagnostics")
+            appendLine("version: $appVersion")
+            appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, SDK ${Build.VERSION.SDK_INT})")
+            appendLine()
+            appendLine(getString(R.string.diag_permissions))
+            appendLine("- ${getString(R.string.diag_mic_perm)}: $mic")
+            appendLine("- ${getString(R.string.diag_cam_perm)}: $cam")
+            appendLine("- ${getString(R.string.diag_notif_perm)}: $notif")
+            appendLine()
+            appendLine(getString(R.string.diag_network))
+            appendLine("- ${getString(R.string.diag_local_ip)}: $localIp")
+            appendLine("- ${getString(R.string.diag_address)}: $paired")
+            appendLine("- USB: $usbMode")
+            appendLine()
+            appendLine(getString(R.string.diag_link))
+            appendLine("- running: ${state.running}")
+            appendLine("- state: ${state.state}")
+            appendLine("- connected address: ${state.address.ifEmpty { getString(R.string.diag_none) }}")
+            appendLine("- ${getString(R.string.diag_last_error)}: $lastErr")
+            appendLine("- ${getString(R.string.diag_level)}: ${(state.level * 100).toInt()}%")
+        }.trimEnd()
+    }
+
+    private fun permissionState(permission: String): String {
+        val granted = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        return getString(if (granted) R.string.diag_granted else R.string.diag_denied)
+    }
+
+    private fun localIpAddress(): String? {
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+            for (iface in java.util.Collections.list(interfaces)) {
+                val addrs = java.util.Collections.list(iface.inetAddresses)
+                for (addr in addrs) {
+                    if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                        return addr.hostAddress
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun shareLogs() {
+        val file = AppLog.fileForShare(this)
+        if (file == null || !file.exists()) {
+            Toast.makeText(this, R.string.diag_no_logs, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val text = try { file.readText().takeLast(12000) } catch (_: Exception) { diagnosticsReport() }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "SafiMic Android logs")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.diag_share_logs)))
+    }
+
     private fun requestPermissionsIfNeeded() {
         val wanted = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -243,10 +365,41 @@ class MainActivity : Activity() {
         if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), REQUEST_MIC)
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            REQUEST_CAMERA -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    launchScanner()
+                } else {
+                    val showRationale =
+                        shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+                    val message = if (showRationale) {
+                        R.string.camera_permission_needed
+                    } else {
+                        R.string.camera_permission_denied
+                    }
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
+            }
+            REQUEST_MIC -> {
+                // Mic permission is requested at startup / on start; no-op here
+                // (the start button will explain if still missing).
+            }
+        }
+    }
+
     companion object {
         private const val PREFS = "safimic"
         private const val USB = "usb"
         private const val LANGUAGE = "language"
         private const val REQUEST_MIC = 10
+        private const val REQUEST_CAMERA = 11
     }
 }

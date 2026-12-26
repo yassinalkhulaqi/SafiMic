@@ -122,6 +122,23 @@ const I18N = {
     "wizard.back": "رجوع",
     "wizard.next": "التالي",
     "wizard.finish": "إنهاء",
+    checkSetup: "فحص الإعداد",
+    diagTitle: "فحص الإعداد",
+    diagSub: "شغّل هذه الفحوصات لمعرفة سبب عدم عمل الميكروفون.",
+    runChecks: "تشغيل الفحص",
+    copyDiagnostics: "نسخ التشخيص",
+    openLogs: "فتح مجلد السجلات",
+    close: "إغلاق",
+    copied: "تم النسخ",
+    "diag.audio_backend": "نظام الصوت",
+    "diag.audio_server": "خادم الصوت",
+    "diag.virtual_mic_source": "الميكروفون الافتراضي",
+    "diag.virtual_driver": "برنامج التشغيل الافتراضي",
+    "diag.output_selected": "توجيه الإخراج",
+    "diag.engine": "المحرّك",
+    "diag.signal": "إشارة الدخل",
+    "diag.phone_link": "ربط الهاتف",
+    "diag.network_port": "منفذ الشبكة",
     lang: "English",
     themeToggle: "تبديل المظهر",
     langToggle: "تبديل اللغة",
@@ -542,6 +559,55 @@ async function pollPhone() {
   window.setTimeout(pollPhone, 1000);
 }
 
+let lastDiagText = "";
+
+function renderDiagnostics(report) {
+  const box = document.getElementById("diag-results");
+  box.innerHTML = "";
+  const checks = (report && report.checks) || [];
+  lastDiagText = (report && report.text) || "";
+  for (const c of checks) {
+    const row = document.createElement("div");
+    row.className = "diag-row " + (c.ok ? "ok" : "fail");
+    const head = document.createElement("div");
+    head.className = "diag-head";
+    const badge = document.createElement("span");
+    badge.className = "diag-badge " + (c.ok ? "ok" : "fail");
+    badge.textContent = c.ok ? "OK" : "!";
+    const name = document.createElement("span");
+    name.textContent = t("diag." + c.id) || c.id;
+    head.appendChild(badge);
+    head.appendChild(name);
+    const detail = document.createElement("div");
+    detail.className = "diag-detail";
+    detail.textContent = c.detail || "";
+    row.appendChild(head);
+    row.appendChild(detail);
+    if (!c.ok && c.fix) {
+      const fix = document.createElement("div");
+      fix.className = "diag-fix";
+      fix.textContent = c.fix;
+      row.appendChild(fix);
+    }
+    box.appendChild(row);
+  }
+}
+
+async function runDiagnostics() {
+  const box = document.getElementById("diag-results");
+  box.innerHTML = "<div class='muted'>...</div>";
+  try {
+    const report = await invoke("diagnostics_report");
+    renderDiagnostics(report);
+  } catch (err) {
+    box.innerHTML = "";
+    const row = document.createElement("div");
+    row.className = "diag-row fail";
+    row.textContent = friendlyError(err);
+    box.appendChild(row);
+  }
+}
+
 function registerEvents() {
   document.getElementById("power").addEventListener("click", togglePower);
   document.getElementById("ab").addEventListener("click", toggleAB);
@@ -582,6 +648,27 @@ function registerEvents() {
   document.getElementById("wizard-cancel").addEventListener("click", () =>
     document.getElementById("wizard").close()
   );
+  document.getElementById("diag-open").addEventListener("click", async () => {
+    document.getElementById("diag").showModal();
+    await runDiagnostics();
+  });
+  document.getElementById("diag-run").addEventListener("click", runDiagnostics);
+  document.getElementById("diag-close").addEventListener("click", () => document.getElementById("diag").close());
+  document.getElementById("diag-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(lastDiagText || "");
+      setStatus(t("copied"));
+    } catch (_) {
+      // fallback
+      const ta = document.createElement("textarea");
+      ta.value = lastDiagText || "";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      setStatus(t("copied"));
+    }
+  });
+  document.getElementById("diag-logs").addEventListener("click", async () => {
+    try { await invoke("open_logs_folder"); } catch (err) { setStatus(friendlyError(err), "error"); }
+  });
 }
 
 async function init() {

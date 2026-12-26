@@ -103,6 +103,7 @@
           </div>
           <span id="vmic-status" class="chip status"></span>
           <button id="wizard-open" class="link" type="button" data-i18n="setup">Setup</button>
+          <button id="diag-open" class="link" type="button" data-i18n="checkSetup">Check setup</button>
         </div>
         <details class="advanced">
           <summary data-i18n="advanced">Advanced</summary>
@@ -155,6 +156,21 @@
           <button id="wizard-next" type="button" class="primary" data-i18n="wizard.next">Next</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="diag" class="wizard">
+      <div class="wizard-body">
+        <h2 data-i18n="diagTitle">Check my setup</h2>
+        <p id="diag-sub" class="muted" data-i18n="diagSub">Run these checks to find why the microphone is not working.</p>
+        <div id="diag-results" class="diag-results"></div>
+        <div class="wizard-actions">
+          <button id="diag-logs" type="button" class="ghost" data-i18n="openLogs">Open logs folder</button>
+          <button id="diag-copy" type="button" class="ghost" data-i18n="copyDiagnostics">Copy diagnostics</button>
+          <span class="grow"></span>
+          <button id="diag-run" type="button" class="primary" data-i18n="runChecks">Run checks</button>
+          <button id="diag-close" type="button" class="ghost" data-i18n="close">Close</button>
+        </div>
+      </div>
     </dialog>
 
     <script src="app.js"></script>
