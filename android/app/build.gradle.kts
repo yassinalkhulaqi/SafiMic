@@ -68,6 +68,6 @@ dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // zxing-android-embedded's CaptureManager calls ContextCompat/ActivityCompat;
     // without androidx.core the scanner crashes on permission check (missing class).
-    implementation("androidx.core:core:1.15.0")
+    implementation("androidx.core:core:1.20.0")
     testImplementation("junit:junit:4.13.2")
 }
