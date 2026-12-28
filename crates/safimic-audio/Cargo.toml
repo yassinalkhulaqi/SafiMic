@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 cpal = "0.16"
-ringbuf = "0.5"
+ringbuf = "0.6"
 
 [dev-dependencies]
 safimic-core.workspace = true
