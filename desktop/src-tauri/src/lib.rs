@@ -663,7 +663,21 @@ fn start_with(app: &AppHandle, state: &AppState, settings: &Settings) -> Result<
         }
     };
     #[cfg(not(target_os = "linux"))]
-    let output = settings.output_device.clone();
+    let output = if settings.virtual_mic {
+        if let Some(chosen) = settings.output_device.clone().filter(|n| !n.is_empty()) {
+            Some(chosen)
+        } else {
+            // Route audio into the virtual driver's speaker so apps can record
+            // from its microphone endpoint. Without this the "virtual mic"
+            // toggle did nothing on Windows.
+            let devices = list_devices();
+            safimic_audio::virtual_device::find_playback(&devices.outputs)
+                .map(|d| d.name)
+                .or(settings.output_device.clone())
+        }
+    } else {
+        settings.output_device.clone()
+    };
 
     let phone_source = if settings.source == "phone" {
         start_phone(
@@ -823,6 +837,228 @@ fn set_strength(
     let config = settings.config.clone();
     persist(&app, &settings)?;
     Ok(config)
+}
+
+#[derive(Serialize)]
+struct DiagCheck {
+    id: String,
+    ok: bool,
+    detail: String,
+    fix: String,
+}
+
+#[derive(Serialize)]
+struct DiagReport {
+    checks: Vec<DiagCheck>,
+    text: String,
+}
+
+fn diag(id: &str, ok: bool, detail: impl Into<String>, fix: impl Into<String>) -> DiagCheck {
+    DiagCheck {
+        id: id.to_string(),
+        ok,
+        detail: detail.into(),
+        fix: fix.into(),
+    }
+}
+
+fn local_log_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    settings_path(app)
+        .ok()
+        .map(|p| p.with_file_name("safimic.log"))
+}
+
+#[tauri::command]
+fn open_logs_folder(app: AppHandle) -> Result<String, String> {
+    let path = config_dir(&app)?;
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer").arg(&path).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(&path).spawn();
+    }
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+fn diagnostics_report(app: AppHandle, state: State<'_, AppState>) -> DiagReport {
+    let mut checks: Vec<DiagCheck> = Vec::new();
+    let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
+    let running = state.engine.lock().map(|e| e.is_some()).unwrap_or(false);
+
+    // Audio backend / devices.
+    let devices = list_devices();
+    checks.push(diag(
+        "audio_backend",
+        !devices.inputs.is_empty() || !devices.outputs.is_empty(),
+        format!("{} input(s), {} output(s)", devices.inputs.len(), devices.outputs.len()),
+        "Check that your audio system is running (PipeWire/PulseAudio on Linux, audio service on Windows).",
+    ));
+
+    // Virtual mic / driver.
+    #[cfg(target_os = "linux")]
+    {
+        let runner = safimic_audio::pipewire::ShellRunner::default();
+        let server = safimic_audio::pipewire::server_running(&runner);
+        let pipewire = safimic_audio::pipewire::is_pipewire(&runner);
+        checks.push(diag(
+            "audio_server",
+            server,
+            if pipewire { "PipeWire is running (PulseAudio compatible)." } else if server { "PulseAudio is running." } else { "No PipeWire/PulseAudio server found." }.to_string(),
+            "Install pipewire-pulse and pulseaudio-utils, then log out/in: sudo apt install pipewire-pulse pulseaudio-utils",
+        ));
+        let source_ok =
+            safimic_audio::pipewire::source_exists(&runner, safimic_audio::pipewire::SOURCE_NAME);
+        checks.push(diag(
+            "virtual_mic_source",
+            source_ok,
+            if source_ok { format!("{} source is visible to apps.", safimic_audio::pipewire::SOURCE_NAME.replace('_', " ")) } else { "SafiMic Microphone source not found.".to_string() },
+            "Turn Virtual microphone on in SafiMic settings, then restart SafiMic. If it still fails, check that pactl is installed.",
+        ));
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let playback = safimic_audio::virtual_device::find_playback(&devices.outputs);
+        let recording = safimic_audio::virtual_device::find_recording(&devices.inputs);
+        checks.push(diag(
+            "virtual_driver",
+            playback.is_some() && recording.is_some(),
+            match (&playback, &recording) {
+                (Some(p), Some(r)) => format!("Driver output: {}; recording endpoint: {}", p.name, r.name),
+                (Some(p), None) => format!("Driver output found ({}) but recording endpoint not found.", p.name),
+                _ => "No virtual audio driver detected.".to_string(),
+            },
+            "Install the signed Virtual Audio Driver (https://github.com/VirtualDrivers/Virtual-Audio-Driver), reboot, then select its speaker as SafiMic's output and its microphone in OBS/Discord.",
+        ));
+    }
+
+    // Output routing.
+    let output_name = settings
+        .output_device
+        .clone()
+        .unwrap_or_else(|| "(system default)".to_string());
+    #[cfg(target_os = "linux")]
+    let output_ok = if settings.virtual_mic {
+        true
+    } else {
+        settings.output_device.is_some() || !devices.outputs.is_empty()
+    };
+    #[cfg(not(target_os = "linux"))]
+    let output_ok = settings.output_device.is_some()
+        || safimic_audio::virtual_device::find_playback(&devices.outputs).is_some();
+    checks.push(diag(
+        "output_selected",
+        output_ok,
+        format!("Output: {output_name}; virtual mic enabled: {}", settings.virtual_mic),
+        "Select an output device. On Windows, select the virtual driver's speaker (e.g. CABLE Input). On Linux, enable Virtual microphone and SafiMic routes audio automatically.",
+    ));
+
+    // Engine / input level.
+    let snapshot = state
+        .engine
+        .lock()
+        .ok()
+        .and_then(|e| e.as_ref().map(|en| en.stats()));
+    let in_peak = f32::from_bits(state.monitor.in_peak.load(Ordering::Relaxed));
+    let out_peak = f32::from_bits(state.monitor.out_peak.load(Ordering::Relaxed));
+    checks.push(diag(
+        "engine",
+        running,
+        if running {
+            format!(
+                "Engine running. Input peak {:.3}, output peak {:.3}, processed blocks {}.",
+                in_peak,
+                out_peak,
+                snapshot.map(|s| s.processed_blocks).unwrap_or(0)
+            )
+        } else {
+            "Engine is off.".to_string()
+        },
+        "Press the power button to start cleaning. Speak and confirm the input meter moves.",
+    ));
+    checks.push(diag(
+        "signal",
+        !running || in_peak > 0.001,
+        if !running { "Engine off (signal not checked).".to_string() } else { format!("Input peak {:.4}, output peak {:.4}.", in_peak, out_peak) },
+        "Select the correct microphone input. On Linux, make sure SafiMic is not capturing its own virtual microphone.",
+    ));
+
+    // Phone link.
+    let (phone_running, phone_connected, phone_detail, phone_port) = {
+        let guard = state.phone.lock().ok();
+        let settings_port = settings.phone_port;
+        match guard.as_ref().and_then(|g| g.as_ref()) {
+            Some(rt) => {
+                let st = rt.server.status();
+                (true, st.connected, rt.detail.clone(), rt.server.port())
+            }
+            None => (false, false, String::new(), settings_port),
+        }
+    };
+    checks.push(diag(
+        "phone_link",
+        !settings.source.eq("phone") || phone_connected,
+        if settings.source != "phone" { "Phone source not selected.".to_string() } else if phone_connected { "Phone connected.".to_string() } else if phone_running { format!("Phone link waiting on port {phone_port}. {phone_detail}") } else { "Phone source selected but link is not started.".to_string() },
+        "Use the same Wi-Fi network, pick the right Computer address, allow the port through Windows Firewall, or use USB mode. If it still fails, press New code and scan again.",
+    ));
+
+    // Firewall / port bind (best-effort).
+    let port_bindable = std::net::TcpListener::bind(("0.0.0.0", settings.phone_port)).is_ok()
+        || std::net::TcpListener::bind(("127.0.0.1", 0)).is_ok();
+    checks.push(diag(
+        "network_port",
+        port_bindable,
+        format!("Phone port {} {}.", settings.phone_port, if port_bindable { "is available/bindable" } else { "could not be bound" }),
+        "If the phone cannot connect, allow SafiMic through Windows Firewall (inbound TCP port 47820) or choose a different port.",
+    ));
+
+    // Build copyable text (redacted: no tokens, no pairing URI).
+    let mut text = String::new();
+    text.push_str("SafiMic diagnostics\n");
+    text.push_str(&format!("version: {}\n", env!("CARGO_PKG_VERSION")));
+    text.push_str(&format!(
+        "os: {} {}\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    text.push_str(&format!("running: {running}\n"));
+    text.push_str(&format!("source: {}\n", settings.source));
+    text.push_str(&format!("virtual_mic_setting: {}\n", settings.virtual_mic));
+    text.push_str(&format!(
+        "selected_input: {}\n",
+        settings.input_device.clone().unwrap_or_default()
+    ));
+    text.push_str(&format!(
+        "selected_output: {}\n",
+        settings.output_device.clone().unwrap_or_default()
+    ));
+    text.push_str(&format!(
+        "phone_port: {} usb: {}\n",
+        settings.phone_port, settings.phone_usb
+    ));
+    for c in &checks {
+        text.push_str(&format!(
+            "- [{}] {}: {}{}\n",
+            if c.ok { "OK" } else { "FAIL" },
+            c.id,
+            c.detail,
+            if c.fix.is_empty() {
+                "".to_string()
+            } else {
+                format!(" | fix: {}", c.fix)
+            }
+        ));
+    }
+    if let Some(log) = local_log_path(&app) {
+        text.push_str(&format!("log: {}\n", log.display()));
+    }
+    DiagReport { checks, text }
 }
 
 #[tauri::command]
@@ -998,6 +1234,8 @@ pub fn run() {
             set_stage,
             set_strength,
             virtual_mic_info,
+            diagnostics_report,
+            open_logs_folder,
             phone_start,
             phone_stop,
             phone_info,

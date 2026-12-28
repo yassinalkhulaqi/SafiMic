@@ -614,3 +614,15 @@ html[dir="rtl"] .bar i {
   word-break: break-all;
   user-select: all;
 }
+
+/* Diagnostics */
+.diag-results { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; }
+.diag-row { padding: 10px 12px; border-radius: 10px; background: var(--surface-2, rgba(255,255,255,0.04)); border: 1px solid rgba(255,255,255,0.06); }
+.diag-row.ok { border-color: rgba(80,200,120,0.35); }
+.diag-row.fail { border-color: rgba(255,100,100,0.35); }
+.diag-row .diag-head { display:flex; gap:8px; align-items:center; font-weight:600; }
+.diag-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+.diag-badge.ok { background: rgba(80,200,120,0.18); color: #7ee0a0; }
+.diag-badge.fail { background: rgba(255,100,100,0.18); color: #ff9a9a; }
+.diag-detail { margin-top: 4px; font-size: 13px; opacity: .9; }
+.diag-fix { margin-top: 4px; font-size: 12px; opacity: .75; }

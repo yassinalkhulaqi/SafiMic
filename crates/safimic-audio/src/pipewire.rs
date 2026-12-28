@@ -22,6 +22,11 @@ pub const SOURCE_NAME: &str = "SafiMic_Microphone";
 const SINK_DESCRIPTION: &str = "SafiMic";
 const SOURCE_DESCRIPTION: &str = "SafiMic Microphone";
 
+fn quoted_description(value: &str) -> String {
+    // module-args are space-delimited; quote the value so spaces survive.
+    format!("\"device.description='{}'\"", value.replace('\'', ""))
+}
+
 /// Runs an external command. Tests replace it with a mock.
 pub trait CommandRunner: Send {
     /// Runs `program args...` and returns its stdout.
@@ -128,6 +133,11 @@ pub struct VirtualMic {
     source_module: u32,
     /// Default sink before SafiMic took over (restored on close).
     previous_sink: Option<String>,
+    /// Default source before the virtual source appeared (restored on close).
+    /// WirePlumber may switch the default source to a newly created source;
+    /// leaving that as our own monitor would make the engine capture its own
+    /// output and produce silence.
+    previous_source: Option<String>,
 }
 
 impl VirtualMic {
@@ -140,14 +150,19 @@ impl VirtualMic {
             .run("pactl", &["get-default-sink"])
             .ok()
             .map(|name| name.trim().to_string())
-            .filter(|name| !name.is_empty());
+            .filter(|name| !name.is_empty() && name != SINK_NAME);
+        let previous_source = runner
+            .run("pactl", &["get-default-source"])
+            .ok()
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty() && name != SOURCE_NAME);
         let sink = parse_module_id(&runner.run(
             "pactl",
             &[
                 "load-module",
                 "module-null-sink",
                 &format!("sink_name={SINK_NAME}"),
-                &format!("sink_properties=device.description={SINK_DESCRIPTION}"),
+                &format!("sink_properties={}", quoted_description(SINK_DESCRIPTION)),
             ],
         )?)?;
         let source = match runner.run(
@@ -157,7 +172,10 @@ impl VirtualMic {
                 "module-remap-source",
                 &format!("master={SINK_NAME}.monitor"),
                 &format!("source_name={SOURCE_NAME}"),
-                &format!("source_properties=device.description={SOURCE_DESCRIPTION}"),
+                &format!(
+                    "source_properties={}",
+                    quoted_description(SOURCE_DESCRIPTION)
+                ),
             ],
         ) {
             Ok(output) => parse_module_id(&output)?,
@@ -170,19 +188,27 @@ impl VirtualMic {
         let _ = fs::write(
             state_file(),
             format!(
-                "{sink} {source}\n{}\n",
-                previous_sink.as_deref().unwrap_or("")
+                "{sink} {source}\n{}\n{}\n",
+                previous_sink.as_deref().unwrap_or(""),
+                previous_source.as_deref().unwrap_or("")
             ),
         );
         // Make SafiMic the default sink so the processed audio (played by the
         // engine on the default device) reaches the virtual microphone. The
-        // previous default is restored when the mic is closed.
+        // previous defaults are restored when the mic is closed.
         let _ = runner.run("pactl", &["set-default-sink", SINK_NAME]);
+        // Creating a new source can make WirePlumber pick it as the default
+        // capture device. That would route the engine's own output back into
+        // its input (silence/feedback) and also break other apps' mic choice.
+        if let Some(source_name) = previous_source.as_deref() {
+            let _ = runner.run("pactl", &["set-default-source", source_name]);
+        }
         Ok(Self {
             runner,
             sink_module: sink,
             source_module: source,
             previous_sink,
+            previous_source,
         })
     }
 
@@ -196,8 +222,15 @@ impl VirtualMic {
                 }
             }
             if let Some(previous) = lines.next() {
-                if !previous.trim().is_empty() {
-                    let _ = runner.run("pactl", &["set-default-sink", previous.trim()]);
+                let previous = previous.trim();
+                if !previous.is_empty() {
+                    let _ = runner.run("pactl", &["set-default-sink", previous]);
+                }
+            }
+            if let Some(previous_source) = lines.next() {
+                let previous_source = previous_source.trim();
+                if !previous_source.is_empty() {
+                    let _ = runner.run("pactl", &["set-default-source", previous_source]);
                 }
             }
             let _ = fs::remove_file(&path);
@@ -230,6 +263,9 @@ impl VirtualMic {
         }
         if let Some(previous) = self.previous_sink.take() {
             let _ = self.runner.run("pactl", &["set-default-sink", &previous]);
+        }
+        if let Some(previous) = self.previous_source.take() {
+            let _ = self.runner.run("pactl", &["set-default-source", &previous]);
         }
         let _ = fs::remove_file(state_file());
     }
@@ -269,6 +305,9 @@ mod tests {
             }
             if args.first() == Some(&"get-default-sink") {
                 return Ok("alsa_output.pci-0000_00_1f.3.analog-stereo\n".to_string());
+            }
+            if args.first() == Some(&"get-default-source") {
+                return Ok("alsa_input.usb-mic\n".to_string());
             }
             if args.first() == Some(&"info") {
                 return Ok("Server Name: PulseAudio (on PipeWire 1.0)\n".to_string());
@@ -321,16 +360,37 @@ mod tests {
         assert!(sink_call < source_call);
         assert!(calls[sink_call].contains("sink_name=SafiMic"));
         assert!(calls[source_call].contains("master=SafiMic.monitor"));
+        // Description must keep spaces (quoted) so apps show a friendly name.
+        assert!(
+            calls[source_call].contains("device.description='SafiMic Microphone'"),
+            "source description not quoted: {}",
+            calls[source_call]
+        );
         assert!(calls.contains(&"pactl set-default-sink SafiMic".to_string()));
+        // Creating the source can steal the default source; it must be restored.
+        assert!(calls.contains(&"pactl set-default-source alsa_input.usb-mic".to_string()));
         assert!(calls.contains(
             &"pactl set-default-sink alsa_output.pci-0000_00_1f.3.analog-stereo".to_string()
         ));
-        assert_eq!(calls[calls.len() - 3], "pactl unload-module 2".to_string());
-        assert_eq!(calls[calls.len() - 2], "pactl unload-module 1".to_string());
-        assert_eq!(
-            calls[calls.len() - 1],
-            "pactl set-default-sink alsa_output.pci-0000_00_1f.3.analog-stereo"
-        );
+        let unload2 = calls
+            .iter()
+            .rposition(|c| c == "pactl unload-module 2")
+            .unwrap();
+        let unload1 = calls
+            .iter()
+            .rposition(|c| c == "pactl unload-module 1")
+            .unwrap();
+        let restore_sink = calls
+            .iter()
+            .rposition(|c| c == "pactl set-default-sink alsa_output.pci-0000_00_1f.3.analog-stereo")
+            .unwrap();
+        let restore_source = calls
+            .iter()
+            .rposition(|c| c == "pactl set-default-source alsa_input.usb-mic")
+            .unwrap();
+        assert!(unload2 < unload1);
+        assert!(unload1 < restore_sink);
+        assert!(restore_sink < restore_source);
     }
 
     #[test]
@@ -343,6 +403,22 @@ mod tests {
 
     #[test]
     fn stale_modules_are_cleaned_up_first() {
+        let path = state_file();
+        fs::write(&path, "41 42\nalsa_output.stale\nalsa_input.stale\n").unwrap();
+        let (runner, calls) = mock(None);
+        let _mic = VirtualMic::create(runner).unwrap();
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls[0], "pactl unload-module 41");
+        assert_eq!(calls[1], "pactl unload-module 42");
+        assert_eq!(calls[2], "pactl set-default-sink alsa_output.stale");
+        assert_eq!(calls[3], "pactl set-default-source alsa_input.stale");
+        drop(calls);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn stale_modules_old_format_is_compatible() {
+        // Older versions wrote only sink/source ids + previous sink.
         let path = state_file();
         fs::write(&path, "41 42\nalsa_output.stale\n").unwrap();
         let (runner, calls) = mock(None);
