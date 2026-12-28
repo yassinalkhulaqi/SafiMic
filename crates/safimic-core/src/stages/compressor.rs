@@ -1,6 +1,6 @@
 //! Feed-forward compressor with a soft knee.
 
-use crate::dsp::{db_to_lin, lin_to_db, one_pole_coef};
+use crate::dsp::{clamp_finite, db_to_lin, lin_to_db, one_pole_coef, sanitize};
 use crate::{AudioFrame, CompressorConfig, Stage};
 
 const KNEE_DB: f32 = 6.0;
@@ -23,11 +23,11 @@ impl Compressor {
     pub fn new(config: &CompressorConfig) -> Self {
         Self {
             enabled: config.enabled,
-            threshold_db: config.threshold_db,
-            ratio: config.ratio.max(1.0),
-            attack: one_pole_coef(config.attack_ms),
-            release: one_pole_coef(config.release_ms),
-            makeup: db_to_lin(config.makeup_db),
+            threshold_db: clamp_finite(config.threshold_db, -60.0, 0.0, -24.0),
+            ratio: clamp_finite(config.ratio, 1.0, 20.0, 2.5),
+            attack: one_pole_coef(clamp_finite(config.attack_ms, 0.1, 100.0, 8.0)),
+            release: one_pole_coef(clamp_finite(config.release_ms, 10.0, 2000.0, 120.0)),
+            makeup: db_to_lin(clamp_finite(config.makeup_db, 0.0, 24.0, 2.0)),
             env: 0.0,
             gain: 1.0,
         }
@@ -57,21 +57,18 @@ impl Stage for Compressor {
             return;
         }
         for s in frame.samples_mut() {
-            let level = s.abs();
+            let level = sanitize(*s).abs();
             let coef = if level > self.env {
                 self.attack
             } else {
                 self.release
             };
             self.env = coef * self.env + (1.0 - coef) * level;
-            let target = db_to_lin(-self.gain_reduction_db(lin_to_db(self.env)));
-            let smooth = if target < self.gain {
-                self.attack
-            } else {
-                self.release
-            };
-            self.gain = smooth * self.gain + (1.0 - smooth) * target;
-            *s = *s * self.gain * self.makeup;
+            // The envelope follower is the only smoothing stage: smoothing
+            // the gain again with the same coefficients doubled the effective
+            // attack/release times (ADR-026).
+            self.gain = db_to_lin(-self.gain_reduction_db(lin_to_db(self.env)));
+            *s = sanitize(*s) * self.gain * self.makeup;
         }
     }
 

@@ -72,7 +72,7 @@ pub struct Dereverb {
 impl Dereverb {
     /// Builds a de-reverberator from configuration.
     pub fn new(config: &DereverbConfig) -> Self {
-        let amount = config.amount.clamp(0.0, 1.0);
+        let amount = crate::dsp::clamp_finite(config.amount, 0.0, 1.0, 0.5);
         let mut planner = RealFftPlanner::<f32>::new();
         let fwd = planner.plan_fft_forward(FFT_SIZE);
         let inv = planner.plan_fft_inverse(FFT_SIZE);
@@ -81,13 +81,16 @@ impl Dereverb {
         let window: Vec<f32> = (0..FFT_SIZE)
             .map(|i| (0.5 - 0.5 * (2.0 * PI * i as f32 / FFT_SIZE as f32).cos()).sqrt())
             .collect();
-        let mut ready = VecDeque::with_capacity(4 * FFT_SIZE);
+        // Sized for large caller blocks so `process` never reallocates.
+        let mut ready = VecDeque::with_capacity(8192);
         // Priming the output with one window of zeros fixes the latency at FFT_SIZE and
         // lets every pushed sample be emitted exactly once, in order.
         ready.extend(std::iter::repeat_n(0.0, FFT_SIZE));
         Self {
             enabled: config.enabled,
-            over_subtraction: 0.4 + 0.6 * amount,
+            // amount = 0 must be the identity (ADR-026): previously the
+            // 0.4 floor still subtracted a fifth of the power spectrum.
+            over_subtraction: amount,
             fwd,
             inv,
             scratch_fwd,
@@ -350,6 +353,22 @@ mod tests {
         run(&mut d, &input);
         let t60 = d.t60();
         assert!(t60 > 0.4 && t60 < 0.9, "T60 estimate off: {t60}");
+    }
+
+    #[test]
+    fn amount_zero_is_identity() {
+        // With no subtraction the STFT round-trip must reproduce the input
+        // (delayed by the reported latency) almost exactly (ADR-026).
+        let dry = synth::speech_like(1.0);
+        let mut d = Dereverb::new(&cfg(0.0));
+        let out = run(&mut d, &dry);
+        let latency = d.latency_samples();
+        let n = dry.len().min(out.len().saturating_sub(latency));
+        let score = synth::si_sdr(&out[latency..latency + n], &dry[..n]);
+        assert!(
+            score > 30.0,
+            "amount=0 changed the signal: SI-SDR {score} dB"
+        );
     }
 
     #[test]

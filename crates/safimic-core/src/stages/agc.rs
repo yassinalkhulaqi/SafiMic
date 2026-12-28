@@ -1,10 +1,11 @@
 //! Automatic gain control: slow RMS leveler towards a target.
 
-use crate::dsp::{db_to_lin, one_pole_coef};
+use crate::dsp::{clamp_finite, db_to_lin, one_pole_coef, sanitize};
 use crate::{AgcConfig, AudioFrame, Stage};
 
-/// Below this level the AGC holds its gain instead of amplifying silence.
-const PRESENCE_THRESHOLD_DB: f32 = -50.0;
+/// Below this RMS level the AGC decays its gain back towards unity instead
+/// of adapting (pauses must not pump residual noise up; ADR-026).
+const PRESENCE_THRESHOLD_DB: f32 = -45.0;
 
 /// Keeps the average speech level near a target.
 #[derive(Clone, Debug)]
@@ -23,8 +24,8 @@ impl Agc {
     pub fn new(config: &AgcConfig) -> Self {
         Self {
             enabled: config.enabled,
-            target_db: config.target_db,
-            max_gain_db: config.max_gain_db,
+            target_db: clamp_finite(config.target_db, -40.0, -3.0, -18.0),
+            max_gain_db: clamp_finite(config.max_gain_db, 0.0, 30.0, 12.0),
             energy: 0.0,
             gain_db: 0.0,
             rms_coef: one_pole_coef(50.0),
@@ -48,13 +49,19 @@ impl Stage for Agc {
             return;
         }
         for s in frame.samples_mut() {
-            self.energy = self.rms_coef * self.energy + (1.0 - self.rms_coef) * (*s * *s);
+            let x = sanitize(*s);
+            self.energy = self.rms_coef * self.energy + (1.0 - self.rms_coef) * (x * x);
             let rms_db = 10.0 * self.energy.max(1e-12).log10();
             if rms_db > PRESENCE_THRESHOLD_DB {
-                let desired = (self.target_db - rms_db).clamp(-12.0, self.max_gain_db);
+                // Symmetric clamp: max_gain_db = 0 means identity, and the
+                // cut side is bounded by the same parameter (ADR-026).
+                let desired = (self.target_db - rms_db).clamp(-self.max_gain_db, self.max_gain_db);
                 self.gain_db += self.adapt_coef * (desired - self.gain_db);
+            } else {
+                // Pause: relax slowly towards unity gain (about 3 s).
+                self.gain_db += self.adapt_coef * 0.1 * (0.0 - self.gain_db);
             }
-            *s *= db_to_lin(self.gain_db);
+            *s = x * db_to_lin(self.gain_db);
         }
     }
 
@@ -122,6 +129,47 @@ mod tests {
         a.process(&mut f);
         assert!(f.samples().iter().all(|s| *s == 0.0));
         assert!(a.gain_db().abs() < 1e-6);
+    }
+
+    #[test]
+    fn zero_max_gain_is_identity() {
+        // Symmetric clamp (ADR-026): with no gain budget the AGC must not act
+        // at all, including no -12 dB cut on loud speech.
+        let input: Vec<f32> = (0..48_000)
+            .map(|i| 0.5 * (2.0 * std::f32::consts::PI * 300.0 * i as f32 / 48_000.0).sin())
+            .collect();
+        let mut a = Agc::new(&AgcConfig {
+            max_gain_db: 0.0,
+            ..cfg()
+        });
+        let mut f = AudioFrame::from_samples(input.clone());
+        a.process(&mut f);
+        let ratio = rms(&f.samples()[24_000..]) / rms(&input[24_000..]);
+        assert!(
+            (ratio - 1.0).abs() < 0.01,
+            "max_gain=0 changed level: {ratio}"
+        );
+    }
+
+    #[test]
+    fn gain_relaxes_to_unity_in_pauses() {
+        let mut a = Agc::new(&cfg());
+        let quiet_speech: Vec<f32> = (0..48_000)
+            .map(|i| 0.02 * (2.0 * std::f32::consts::PI * 300.0 * i as f32 / 48_000.0).sin())
+            .collect();
+        let mut f = AudioFrame::from_samples(quiet_speech);
+        a.process(&mut f);
+        let boosted = a.gain_db();
+        assert!(boosted > 3.0, "expected a boost first: {boosted}");
+        // Near-silence: gain must decay back towards 0 dB, not hold/boost.
+        let near_silence = vec![0.0005f32; 48_000 * 3];
+        let mut f = AudioFrame::from_samples(near_silence);
+        a.process(&mut f);
+        assert!(
+            a.gain_db() < boosted * 0.6,
+            "pause gain {} did not relax from {boosted}",
+            a.gain_db()
+        );
     }
 
     #[test]

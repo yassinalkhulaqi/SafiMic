@@ -24,7 +24,7 @@ impl Gain {
 
     /// Changes the gain. Values are clamped to [+-]60 dB.
     pub fn set_gain_db(&mut self, gain_db: f32) {
-        self.gain_db = gain_db.clamp(-60.0, 60.0);
+        self.gain_db = crate::dsp::clamp_finite(gain_db, -60.0, 60.0, 0.0);
         self.linear = 10f32.powf(self.gain_db / 20.0);
     }
 
