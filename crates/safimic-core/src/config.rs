@@ -286,7 +286,10 @@ impl ChainConfig {
             }
             Preset::Gaming => {
                 c.strength = 65;
-                c.denoise.attenuation_db = 100.0;
+                // Effective cap 75 * 0.65 ~= 49 dB: the attenuation sweep on
+                // the pinned set found ~50 dB the best PESQ/DNSMOS balance
+                // (85-100 dB cost 0.08 PESQ and 0.07-0.29 DNSMOS OVR).
+                c.denoise.attenuation_db = 75.0;
                 c.gate.threshold_db = -40.0;
                 c.gate.open_threshold_db = -34.0;
                 c.gate.release_ms = 80.0;
@@ -307,8 +310,10 @@ impl ChainConfig {
             Preset::NoisyRoom => {
                 // Tuned on the pinned benchmark (ADR-017): de-reverb and heavy
                 // compression/AGC lowered PESQ/STOI/DNSMOS, so they stay gentle.
+                // Attenuation cap 60 * 0.85 ~= 51 dB effective: the sweep in
+                // ADR-026 found ~50 dB the best PESQ/DNSMOS-OVR balance.
                 c.strength = 85;
-                c.denoise.attenuation_db = 100.0;
+                c.denoise.attenuation_db = 60.0;
                 c.dereverb.enabled = false;
                 c.gate.threshold_db = -42.0;
                 c.gate.open_threshold_db = -36.0;

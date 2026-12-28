@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use ndarray::{Array2, ArrayView1, ArrayView2, ArrayViewMut2};
+use ndarray::{Array2, ArrayView2, ArrayViewMut2};
 use safimic_core::Denoiser;
 
 /// Why DeepFilterNet could not be initialized.
