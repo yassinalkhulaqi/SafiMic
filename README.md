@@ -19,11 +19,11 @@ a normal input source.
 No cloud, no account, no telemetry: everything runs on your machine and your local network.
 
 <p align="center">
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="110" alt="Download for Windows (.exe)"></a>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="110" alt="Download for Android (.apk)"></a><br>
-<strong>Download SafiMic v0.2.5:</strong>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe">Windows (.exe)</a> ·
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk">Android (.apk)</a> ·
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic_0.2.6_x64-setup.exe"><img src="downloads/windows-download.png" width="110" alt="Download for Windows (.exe)"></a>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic-v0.2.6.apk"><img src="downloads/android-download.png" width="110" alt="Download for Android (.apk)"></a><br>
+<strong>Download SafiMic v0.2.6:</strong>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic_0.2.6_x64-setup.exe">Windows (.exe)</a> ·
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic-v0.2.6.apk">Android (.apk)</a> ·
 <a href="downloads/">All downloads</a>
 </p>
 
@@ -83,25 +83,25 @@ Installers are built by GitHub Actions on a version tag and published as a pre-r
 [Releases page](https://github.com/yassinalkhulaqi/SafiMic/releases). Each release includes a
 `SHA256SUMS` file - verify your download before installing.
 
-**Click an icon to download that version directly** (v0.2.4 binaries are also committed in
+**Click an icon to download that version directly** (v0.2.6 binaries are also committed in
 [`downloads/`](downloads/) with their checksums):
 
 <p>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="Download for Windows (.exe)"></a>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="150" alt="Download for Android (.apk)"></a>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic_0.2.6_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="Download for Windows (.exe)"></a>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic-v0.2.6.apk"><img src="downloads/android-download.png" width="150" alt="Download for Android (.apk)"></a>
 </p>
 
 ### Linux (x64)
 
-- **`.deb`** (Debian/Ubuntu): `sudo apt install ./SafiMic_0.1.0_amd64.deb`
-- **AppImage**: `chmod +x SafiMic_0.1.0_amd64.AppImage && ./SafiMic_0.1.0_amd64.AppImage`
+- **`.deb`** (Debian/Ubuntu): `sudo apt install ./SafiMic_0.2.6_amd64.deb`
+- **AppImage**: `chmod +x SafiMic_0.2.6_amd64.AppImage && ./SafiMic_0.2.6_amd64.AppImage`
 
 The virtual microphone needs PipeWire with PipeWire-Pulse (`pipewire-pulse` and
 `pulseaudio-utils` provide `pactl`).
 
 ### Windows (10/11, x64)
 
-Run `SafiMic_0.1.0_x64-setup.exe` (per-user install, no admin needed). For the virtual
+Run `SafiMic_0.2.6_x64-setup.exe` (per-user install, no admin needed). For the virtual
 microphone, install a signed virtual audio driver first:
 
 1. [Virtual Audio Driver](https://github.com/VirtualDrivers/Virtual-Audio-Driver) (MIT, signed)
@@ -148,6 +148,62 @@ steps above), reboot, and select its speaker as SafiMic's output device.
 
 For OBS, add an "Audio Input Capture" source and pick the same device. If you hear echo, wear
 headphones: there is no echo cancellation yet (by design, v1).
+
+## Troubleshooting
+
+### No "SafiMic Microphone" in OBS / Discord / Zoom (Linux)
+
+- Make sure SafiMic is running and **Virtual microphone** is enabled (Setup). The device is
+  created when the app starts and removed when it exits.
+- In the other app pick **SafiMic Microphone** (a source), not "Monitor of SafiMic" and not a
+  speaker/output device.
+- PipeWire with PulseAudio compatibility must be running: `pactl info` should work and
+  `pactl list short sources` should show `SafiMic_Microphone`. Install if needed:
+  `sudo apt install pipewire-pulse pulseaudio-utils`.
+- Flatpak/Snap apps may not see host Pulse/PipeWire sources. Use the native OBS/Discord
+  package, or grant the app access to the PipeWire/Pulse socket.
+- If you hear silence: confirm the SafiMic input meter moves (the real mic is selected) and
+  that you pressed power. SafiMic v0.2.6 fixes a case where the virtual device could capture
+  its own output and produce silence.
+
+### No sound / no virtual mic (Windows)
+
+- SafiMic does not ship a kernel audio driver. Install a signed virtual audio driver first
+  ([Virtual Audio Driver](https://github.com/VirtualDrivers/Virtual-Audio-Driver), or
+  VB-CABLE from the official site), then reboot.
+- In SafiMic, enable **Virtual microphone** and select the driver's *playback/speaker*
+  endpoint as SafiMic output (VB-CABLE: **CABLE Input (VB-Audio Virtual Cable)**).
+- In OBS/Discord/Zoom, select the driver's *recording/microphone* endpoint as input
+  (VB-CABLE: **CABLE Output (VB-Audio Virtual Cable)**). Do not select the speaker endpoint.
+- Windows Settings → Privacy & security → Microphone: allow microphone access and allow desktop
+  apps. If OBS still shows nothing, also check that the device is enabled in Sound settings.
+- Use the in-app **Check setup** diagnostics and copy the report when reporting an issue.
+
+### Phone QR scan does not open the camera (Android)
+
+- Allow the **Camera** permission when prompted. If you denied it permanently: Android Settings
+  → Apps → SafiMic → Permissions → Camera → Allow.
+- If scanning still fails, use **Enter code** and paste the pairing link shown by the desktop
+  app (the link starts with `safimic://pair?`).
+- The camera is only used for the QR scan; no photos are stored.
+
+### Phone does not connect
+
+- Phone and desktop must be on the **same Wi-Fi/network** (not mobile data, not guest isolation).
+- In the desktop phone panel pick the correct **Computer address** (avoid VPN/Docker/VM
+  addresses) and scan a fresh QR code.
+- Windows Firewall: allow SafiMic inbound TCP on the phone port (default **47820**). The desktop
+  app tries to add this rule; if it cannot, add it manually.
+- If pairing was regenerated, the old QR/token is invalid — press **New code** and scan again.
+- USB mode: enable USB debugging, connect the cable, press **USB cable** on desktop (runs
+  `adb reverse`) and switch the phone to USB mode.
+- Certificate/token errors: the phone pins the desktop certificate. Re-scan the current QR code.
+
+### Getting a useful bug report
+
+- Desktop: **Check setup** → **Copy diagnostics**, and attach the log from **Open logs folder**
+  (`safimic.log`). Diagnostics are redacted (no pairing token).
+- Android: **Diagnostics** → **Copy diagnostics** / **Share logs**.
 
 ## Build from source
 

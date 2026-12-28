@@ -303,3 +303,37 @@ creates `SafiMic` sink + `SafiMic_Microphone` source ("virtual microphone ready"
 net ranking unit tests, all workspace tests, Windows cross-check, Android lint/tests and the
 Playwright UI tests (including the address picker) pass. Real Windows/phone behaviour remains
 MT-19/MT-20.
+
+## ADR-024 - Fix real-user failures: virtual-mic default-source hijack, Android QR scan, Windows routing
+2026-12-26 - Accepted
+Context: real-user report: (1) cleaned microphone does not appear / produces no sound in OBS when
+phone or mic is connected to the desktop app; (2) Android app does not open the camera to scan the
+QR code. Audit confirmed three root causes. (A) Linux/PipeWire: creating the remap source caused
+WirePlumber to make `SafiMic_Microphone` the default capture source; the engine captured the
+default input and therefore recorded its own output (silence). Reproduced on this server: default
+source became `SafiMic_Microphone`, and a 5 s capture from the virtual mic was digital silence.
+(B) Android: `zxing-android-embedded` CaptureManager calls AndroidX ContextCompat/ActivityCompat,
+but the app shipped no `androidx.core` dependency and requested no CAMERA permission itself, so the
+scanner crashed on permission check (NoClassDefFoundError / missing class in APK). (C) Windows:
+the virtual-mic toggle did not route output to the virtual-driver playback endpoint.
+Decision: (A) save previous default source before creating the virtual mic, restore after creation
+and on close/stale cleanup; quote module-arg description so the device name keeps spaces. (B) add
+`androidx.core:core:1.15.0`, request CAMERA permission explicitly, show clear Arabic/English
+denied/permanent-deny messages, keep manual pairing-code paste, add diagnostics/log screen. (C)
+auto-select the detected virtual playback endpoint on Windows when virtual mic is enabled.
+Evidence: pipewire unit tests (source-restore + stale cleanup + quoted description) pass; Linux
+E2E script (`scripts/e2e_virtual_mic_linux.sh`) recorded 98304 non-silent samples (RMS -12 dBFS)
+from `SafiMic_Microphone` while default source stayed the real input; Android debug build + unit
+tests pass; cargo check/test/clippy for touched Rust crates pass.
+Residual: real Windows audio endpoint behavior and real Android camera/phone-network behavior remain
+manual (MT-OBS2, MT-QR1, MT-QR2 in MANUAL_TESTS.md).
+
+## ADR-025 - Version bump and binary hygiene for the fix release
+2026-12-26 - Accepted
+Context: versions were inconsistent (workspace/tauri 0.1.0, android 0.2.0, READMEs referenced v0.2.5
+and 0.1.0 artifact names) and large installer binaries were committed in `downloads/`.
+Decision: bump workspace/tauri/android to 0.2.6 (versionCode 6); update READMEs to release-asset
+links and consistent names; remove committed installer/APK binaries from the git tree (keep small
+PNG icons and checksums) and point downloads to GitHub Releases. Do not rewrite history.
+Consequence: next tag `v0.2.6` will produce consistently named assets; old raw-download links are
+replaced by release links.

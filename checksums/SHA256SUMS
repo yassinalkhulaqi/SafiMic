@@ -1,3 +1,7 @@
+# Historical checksums for binaries that were previously committed in the repo
+# (removed from the tree to avoid bloat; see downloads/README.md).
+# For current release checksums, download SHA256SUMS from the GitHub Release assets:
+#   https://github.com/yassinalkhulaqi/SafiMic/releases
 e8831a74ff9f4269636074a5d0eb312cc1063482faa79d99bd3ea0775bf431f7  SafiMic-v0.2.5.apk
 fb7654965843273b3935d08fc9dc37b8691826af762ce52391b7f803d949fdac  SafiMic_0.1.0_amd64.AppImage
 049fadc757ccd53d351e5f9b9e451c050110381aeeb8aad135869135db159c24  SafiMic_0.1.0_amd64.deb

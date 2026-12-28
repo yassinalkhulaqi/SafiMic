@@ -210,3 +210,56 @@ the QR scans.
    addresses are listed first; Docker/VM/VPN addresses are excluded.
 2. Pick the address of the network the phone is on (same Wi-Fi/LAN), re-scan the QR.
 Expected: the phone connects within seconds and the desktop chip turns green.
+
+
+## Real-user regression checks (added by fix audit)
+
+### MT-OBS1 - Linux: virtual mic visible in OBS
+- Prereqs: Linux + PipeWire/PulseAudio, SafiMic running, Virtual microphone enabled.
+- Steps:
+  1. Start SafiMic (do not even turn power on yet) and run `pactl list short sources | grep SafiMic`.
+  2. Open OBS → Settings → Audio (or add Audio Input Capture) and open the device list.
+  3. Select **SafiMic Microphone**.
+  4. Press power in SafiMic, speak into the real mic.
+- Expected:
+  - Step 1 shows `SafiMic_Microphone` (a source). It is present while SafiMic runs.
+  - OBS lists **SafiMic Microphone** (not only "Monitor of SafiMic").
+  - OBS meter moves when you speak; no silence.
+- If OBS is Flatpak/Snap and device is missing, repeat with native OBS and record the result.
+
+### MT-OBS2 - Windows: virtual mic audible in OBS/Discord
+- Prereqs: Windows 10/11, signed virtual audio driver installed (VB-CABLE or Virtual Audio Driver), rebooted.
+- Steps:
+  1. In SafiMic enable Virtual microphone and select the driver's **playback** endpoint as output
+     (VB-CABLE: `CABLE Input (VB-Audio Virtual Cable)`).
+  2. Start SafiMic power.
+  3. In OBS/Discord select the driver's **recording** endpoint as input
+     (VB-CABLE: `CABLE Output (VB-Audio Virtual Cable)`).
+  4. Speak and confirm meters/audio.
+- Expected: OBS/Discord receives cleaned audio (not silence, not the raw room mic unless bypassed).
+  Selecting the wrong endpoint gives silence - confirm by swapping.
+
+### MT-QR1 - Android: camera QR scan permission flow
+- Prereqs: Android 8+ phone, desktop showing QR code.
+- Steps:
+  1. Fresh install/open SafiMic Android app.
+  2. Tap **Scan QR code**.
+  3. When prompted, deny camera permission once.
+  4. Tap **Scan QR code** again; allow permission.
+  5. Scan the desktop QR code.
+  6. (Optional) Deny permanently and confirm app shows the "enable in Settings / paste code" message.
+- Expected:
+  - A real camera permission prompt appears (not a crash, not "no camera app").
+  - After allow, camera preview opens and scans the QR.
+  - On deny, a clear message is shown and **Enter code** still works.
+  - After scan, pairing is saved and connection starts.
+
+### MT-QR2 - Android: manual pairing fallback
+- Steps: on desktop copy/show pairing link; in Android app tap **Enter code**; paste the `safimic://pair?...` link; save.
+- Expected: pairing saved and phone connects (same network). Invalid code shows a clear error.
+
+### MT-DIAG1 - Diagnostics export
+- Desktop: open **Check setup**, run checks, click **Copy diagnostics** and **Open logs folder**.
+  Expected: report contains pass/fail checks and versions, no pairing token; log file opens.
+- Android: open **Diagnostics**, **Copy diagnostics**, **Share logs**.
+  Expected: report shows permission states, local IP, link state, last error; shared log contains recent events.

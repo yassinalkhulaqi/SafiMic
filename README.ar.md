@@ -20,11 +20,11 @@ SafiMic أداة حرة ومفتوحة المصدر لتنقية الميكرو�
 بدون سحابة، بدون حساب، وبدون تتبّع: كل شيء يعمل على جهازك وعلى شبكتك المحلية.
 
 <p align="center">
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="110" alt="تنزيل لويندوز (.exe)"></a>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="110" alt="تنزيل لأندرويد (.apk)"></a><br>
-<strong>نزّل SafiMic v0.2.5:</strong>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe">ويندوز (.exe)</a> ·
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk">أندرويد (.apk)</a> ·
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic_0.2.6_x64-setup.exe"><img src="downloads/windows-download.png" width="110" alt="تنزيل لويندوز (.exe)"></a>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic-v0.2.6.apk"><img src="downloads/android-download.png" width="110" alt="تنزيل لأندرويد (.apk)"></a><br>
+<strong>نزّل SafiMic v0.2.6:</strong>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic_0.2.6_x64-setup.exe">ويندوز (.exe)</a> ·
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic-v0.2.6.apk">أندرويد (.apk)</a> ·
 <a href="downloads/">كل التنزيلات</a>
 </p>
 
@@ -83,25 +83,25 @@ SafiMic أداة حرة ومفتوحة المصدر لتنقية الميكرو�
 [صفحة الإصدارات](https://github.com/yassinalkhulaqi/SafiMic/releases). كل إصدار يتضمن ملف
 `SHA256SUMS` - تحقق من التنزيل قبل التثبيت.
 
-**اضغط أيقونة لتنزيل ذلك الإصدار مباشرة** (ملفات v0.2.4 محفوظة أيضًا في
+**اضغط أيقونة لتنزيل ذلك الإصدار مباشرة** (ملفات v0.2.6 محفوظة أيضًا في
 [`downloads/`](downloads/) مع بصماتها):
 
 <p>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic_0.1.0_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="تنزيل لويندوز (.exe)"></a>
-<a href="https://raw.githubusercontent.com/yassinalkhulaqi/SafiMic/main/downloads/SafiMic-v0.2.5.apk"><img src="downloads/android-download.png" width="150" alt="تنزيل لأندرويد (.apk)"></a>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic_0.2.6_x64-setup.exe"><img src="downloads/windows-download.png" width="150" alt="تنزيل لويندوز (.exe)"></a>
+<a href="https://github.com/yassinalkhulaqi/SafiMic/releases/download/v0.2.6/SafiMic-v0.2.6.apk"><img src="downloads/android-download.png" width="150" alt="تنزيل لأندرويد (.apk)"></a>
 </p>
 
 ### لينكس (64 بت)
 
-- ملف **`.deb`** (دبيان/أوبنتو): `sudo apt install ./SafiMic_0.1.0_amd64.deb`
-- **AppImage**: `chmod +x SafiMic_0.1.0_amd64.AppImage && ./SafiMic_0.1.0_amd64.AppImage`
+- ملف **`.deb`** (دبيان/أوبنتو): `sudo apt install ./SafiMic_0.2.6_amd64.deb`
+- **AppImage**: `chmod +x SafiMic_0.2.6_amd64.AppImage && ./SafiMic_0.2.6_amd64.AppImage`
 
 يحتاج الميكروفون الافتراضي إلى PipeWire مع PipeWire-Pulse (تتوفره أداة `pactl` عبر حزمة
 `pulseaudio-utils`).
 
 ### ويندوز (10/11، 64 بت)
 
-شغّل `SafiMic_0.1.0_x64-setup.exe` (تثبيت للمستخدم الحالي، دون صلاحيات مدير). للميكروفون
+شغّل `SafiMic_0.2.6_x64-setup.exe` (تثبيت للمستخدم الحالي، دون صلاحيات مدير). للميكروفون
 الافتراضي ثبّت أولًا برنامج تشغيل صوتي افتراضيًا موقَّعًا:
 
 1. [Virtual Audio Driver](https://github.com/VirtualDrivers/Virtual-Audio-Driver) (رخصة MIT،
@@ -145,6 +145,57 @@ VPN أو Docker أو آلات افتراضية فاختر **عنوان الحا�
 
 في OBS أضف مصدر "Audio Input Capture" واختر الجهاز نفسه. إذا سمعت صدى فارتدِ سماعات:
 لا توجد إزالة للصدى بعد (قرار مقصود في الإصدار الأول).
+
+## حل المشكلات
+
+### لا يظهر "SafiMic Microphone" في OBS / Discord / Zoom (لينكس)
+
+- تأكد أن SafiMic يعمل وخيار **الميكروفون الافتراضي** مفعّل. يُنشأ الجهاز عند تشغيل التطبيق
+  ويُزال عند إغلاقه.
+- داخل التطبيق الآخر اختر **SafiMic Microphone** (مصدر/ميكروفون)، وليس "Monitor of SafiMic"
+  وليس جهاز إخراج.
+- يجب أن يعمل PipeWire مع توافق PulseAudio: يجب أن يعمل `pactl info` وأن يظهر
+  `SafiMic_Microphone` في `pactl list short sources`. للتثبيت:
+  `sudo apt install pipewire-pulse pulseaudio-utils`
+- تطبيقات Flatpak/Snap قد لا ترى مصادر Pulse/PipeWire الخاصة بالنظام. استخدم نسخة OBS/Discord
+  الأصلية أو امنح التطبيق صلاحية الوصول.
+- إذا كان الصوت صامتًا: تأكد أن مؤشر الدخل يتحرك وأنك ضغطت زر التشغيل. إصدار v0.2.6 يصلح حالة
+  كان يلتقط فيها الجهاز الافتراضي خرجَه نفسه فينتج صمتًا.
+
+### لا صوت / لا ميكروفون افتراضي (ويندوز)
+
+- لا يضم SafiMic تعريف صوت نواة. ثبّت تعريف صوت افتراضي موقّعًا أولًا
+  ([Virtual Audio Driver](https://github.com/VirtualDrivers/Virtual-Audio-Driver) أو VB-CABLE
+  من موقعه الرسمي) ثم أعد التشغيل.
+- في SafiMic فعّل **الميكروفون الافتراضي** واختر نقطة *تشغيل/سماعة* التعريف كخرج لـ SafiMic
+  (VB-CABLE: **CABLE Input (VB-Audio Virtual Cable)**).
+- في OBS/Discord/Zoom اختر نقطة *التسجيل/الميكروفون* التابعة للتعريف كدخل
+  (VB-CABLE: **CABLE Output (VB-Audio Virtual Cable)**). لا تختر نقطة السماعة.
+- إعدادات ويندوز → الخصوصية والأمان → الميكروفون: اسمح بالوصول للميكروفون ولتطبيقات سطح المكتب.
+- استخدم **فحص الإعداد** داخل التطبيق وانسخ التقرير عند الإبلاغ عن مشكلة.
+
+### مسح QR لا يفتح الكاميرا (أندرويد)
+
+- اسمح بإذن **الكاميرا** عند الطلب. إذا رفضته نهائيًا: إعدادات أندرويد → التطبيقات → SafiMic →
+  الأذونات → الكاميرا → سماح.
+- إذا فشل المسح، استخدم **إدخال الرمز** وألصق رابط الاقتران الذي يعرضه تطبيق الحاسوب (يبدأ بـ
+  `safimic://pair?`).
+- تُستخدم الكاميرا لمسح QR فقط ولا تُحفظ أي صور.
+
+### الهاتف لا يتصل
+
+- يجب أن يكون الهاتف والحاسوب على **نفس شبكة Wi-Fi** (وليس بيانات الهاتف ولا شبكة ضيوف معزولة).
+- اختر **عنوان الحاسوب** الصحيح في لوحة الهاتف (تجنب عناوين VPN/Docker/VM) ثم امسح رمزًا جديدًا.
+- جدار حماية ويندوز: اسمح لـ SafiMic بالاتصال الوارد TCP على المنفذ **47820** (الافتراضي).
+- إذا أُعيد توليد الاقتران فالرمز القديم لم يعد صالحًا — اضغط **رمز جديد** وامسح مرة أخرى.
+- وضع USB: فعّل تصحيح USB، وصّل الكابل، اضغط **كابل USB** على الحاسوب (يشغّل `adb reverse`)
+  وفعّل وضع USB في الهاتف.
+- أخطاء الشهادة/الرمز: الهاتف يثبّت شهادة الحاسوب. امسح رمز QR الحالي من جديد.
+
+### إرسال تقرير مشكلة مفيد
+
+- الحاسوب: **فحص الإعداد** → **نسخ التشخيص**، وأرفق السجل من **فتح مجلد السجلات** (`safimic.log`).
+- أندرويد: **التشخيص** → **نسخ التشخيص** / **مشاركة السجلات**.
 
 ## البناء من المصدر
 
