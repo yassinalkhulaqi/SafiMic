@@ -58,23 +58,22 @@ impl DspChain {
             crate::DenoiseEngine::RnnNoise => (480, 480),
         };
 
-        let mut stages: Vec<Box<dyn Stage>> = Vec::new();
-        stages.push(Box::new(crate::stages::Highpass::new(
-            config.highpass.cutoff_hz,
-        )));
-        stages.push(Box::new(crate::stages::Denoise::new_lazy(
-            make_denoiser,
-            config.denoise,
-            frame_hint,
-            latency_hint,
-        )));
-        stages.push(Box::new(Dereverb::new(&config.dereverb)));
-        stages.push(Box::new(Gate::new(&config.gate)));
-        stages.push(Box::new(Eq::new(&config.eq)));
-        stages.push(Box::new(Deesser::new(&config.deesser)));
-        stages.push(Box::new(Compressor::new(&config.compressor)));
-        stages.push(Box::new(Agc::new(&config.agc)));
-        stages.push(Box::new(Limiter::new(&config.limiter)));
+        let stages: Vec<Box<dyn Stage>> = vec![
+            Box::new(crate::stages::Highpass::new(config.highpass.cutoff_hz)),
+            Box::new(crate::stages::Denoise::new_lazy(
+                make_denoiser,
+                config.denoise,
+                frame_hint,
+                latency_hint,
+            )),
+            Box::new(Dereverb::new(&config.dereverb)),
+            Box::new(Gate::new(&config.gate)),
+            Box::new(Eq::new(&config.eq)),
+            Box::new(Deesser::new(&config.deesser)),
+            Box::new(Compressor::new(&config.compressor)),
+            Box::new(Agc::new(&config.agc)),
+            Box::new(Limiter::new(&config.limiter)),
+        ];
         let mut chain = Self::new(stages);
         chain.set_enabled("highpass", config.highpass.enabled);
         chain.set_enabled("denoise", config.denoise.enabled);

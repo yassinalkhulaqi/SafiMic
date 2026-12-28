@@ -16,10 +16,13 @@ use crate::{AudioFrame, DenoiseConfig, Stage};
 /// take a zero-copy fast path with only the engine latency; arbitrary block
 /// sizes go through the buffering path, which adds one frame of delay —
 /// reported by [`Stage::latency_samples`] once it has been used (ADR-026).
+/// Builds a denoiser from its configuration (used for lazy construction).
+pub type DenoiserFactory = Box<dyn FnMut(&DenoiseConfig) -> Box<dyn Denoiser>>;
+
 pub struct Denoise {
     enabled: bool,
     config: Option<DenoiseConfig>,
-    factory: Option<Box<dyn FnMut(&DenoiseConfig) -> Box<dyn Denoiser>>>,
+    factory: Option<DenoiserFactory>,
     engine: Option<Box<dyn Denoiser>>,
     engine_fresh: bool,
     frame_size: usize,
