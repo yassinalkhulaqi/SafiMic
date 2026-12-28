@@ -16,8 +16,23 @@ pub struct Biquad {
 
 impl Biquad {
     /// Creates a section from unnormalized coefficients (divided by `a0`).
+    ///
+    /// A zero/non-finite `a0` or any non-finite coefficient yields the identity
+    /// section instead of a permanently poisoned filter (ADR-026).
     #[allow(clippy::too_many_arguments)]
     pub fn new(b0: f32, b1: f32, b2: f32, a0: f32, a1: f32, a2: f32) -> Self {
+        let coeffs = [b0, b1, b2, a0, a1, a2];
+        if !a0.is_finite() || a0 == 0.0 || coeffs.iter().any(|c| !c.is_finite()) {
+            return Self {
+                b0: 1.0,
+                b1: 0.0,
+                b2: 0.0,
+                a1: 0.0,
+                a2: 0.0,
+                z1: 0.0,
+                z2: 0.0,
+            };
+        }
         let inv = 1.0 / a0;
         Self {
             b0: b0 * inv,
@@ -116,12 +131,26 @@ impl Biquad {
     }
 
     /// Processes one sample.
+    ///
+    /// Non-finite input is treated as silence and clears the state, so a single
+    /// bad sample cannot poison the section forever. Denormal-magnitude outputs
+    /// are flushed to zero (far below 24-bit audibility).
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
+        let x = crate::dsp::sanitize(x);
         let y = self.b0 * x + self.z1;
+        if !y.is_finite() {
+            self.z1 = 0.0;
+            self.z2 = 0.0;
+            return 0.0;
+        }
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
-        y
+        if y.abs() < 1e-18 {
+            0.0
+        } else {
+            y
+        }
     }
 
     /// Clears the filter state.
