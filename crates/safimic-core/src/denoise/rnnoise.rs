@@ -39,17 +39,22 @@ impl Denoiser for RnnNoise {
     }
 
     fn process_frame(&mut self, frame: &mut [f32]) {
-        assert_eq!(
-            frame.len(),
-            FRAME_SIZE,
-            "RNNoise needs {FRAME_SIZE} samples"
-        );
+        // Never panic on the audio thread (ADR-026): the stage guarantees
+        // exact frames; anything else is sanitized passthrough.
+        debug_assert_eq!(frame.len(), FRAME_SIZE);
+        if frame.len() != FRAME_SIZE {
+            for s in frame.iter_mut() {
+                *s = crate::dsp::sanitize(*s);
+            }
+            return;
+        }
         for (dst, src) in self.scratch.iter_mut().zip(frame.iter()) {
-            *dst = *src * RNNOISE_SCALE;
+            // Sanitize + clamp into the int16 range the model expects.
+            *dst = crate::dsp::sanitize(*src).clamp(-1.0, 1.0) * RNNOISE_SCALE;
         }
         self.state.process_frame(frame, &self.scratch);
         for s in frame.iter_mut() {
-            *s /= RNNOISE_SCALE;
+            *s = crate::dsp::sanitize(*s) / RNNOISE_SCALE;
         }
     }
 

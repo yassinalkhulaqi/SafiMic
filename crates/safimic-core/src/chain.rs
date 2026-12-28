@@ -39,23 +39,35 @@ impl DspChain {
     ///
     /// This keeps `safimic-core` free of heavy engines: the CLI/desktop can plug in
     /// DeepFilterNet while tests use RNNoise.
+    ///
+    /// The denoise stage is always inserted (built lazily, so no model loads
+    /// until it is enabled and first used) — a chain built with denoising off
+    /// can therefore enable it at runtime, as the UI toggles expect (ADR-026).
     pub fn from_config_with_denoiser(
         config: &ChainConfig,
-        mut make_denoiser: impl FnMut(&DenoiseConfig) -> Box<dyn Denoiser>,
+        make_denoiser: impl FnMut(&DenoiseConfig) -> Box<dyn Denoiser> + 'static,
     ) -> Self {
         use crate::stages::{Agc, Compressor, Deesser, Dereverb, Eq, Gate, Limiter};
 
         let config = &config.scaled_by_strength();
+        // Geometry hints for the lazy stage, corrected when the engine is
+        // built. Both bundled engines use 480-sample frames; DeepFilterNet3's
+        // pinned model adds 1440 samples (960 FFT - 480 hop + 2*480 lookahead).
+        let (frame_hint, latency_hint) = match config.denoise.engine {
+            crate::DenoiseEngine::DeepFilterNet => (480, 1440),
+            crate::DenoiseEngine::RnnNoise => (480, 480),
+        };
 
         let mut stages: Vec<Box<dyn Stage>> = Vec::new();
         stages.push(Box::new(crate::stages::Highpass::new(
             config.highpass.cutoff_hz,
         )));
-        if config.denoise.enabled {
-            stages.push(Box::new(crate::stages::Denoise::new(make_denoiser(
-                &config.denoise,
-            ))));
-        }
+        stages.push(Box::new(crate::stages::Denoise::new_lazy(
+            make_denoiser,
+            config.denoise,
+            frame_hint,
+            latency_hint,
+        )));
         stages.push(Box::new(Dereverb::new(&config.dereverb)));
         stages.push(Box::new(Gate::new(&config.gate)));
         stages.push(Box::new(Eq::new(&config.eq)));
@@ -77,7 +89,14 @@ impl DspChain {
     }
 
     /// Processes one frame through every stage.
+    ///
+    /// Non-finite samples are replaced with silence on entry: one NaN would
+    /// otherwise poison every IIR/envelope state downstream permanently
+    /// (ADR-026).
     pub fn process(&mut self, frame: &mut AudioFrame) {
+        for s in frame.samples_mut() {
+            *s = crate::dsp::sanitize(*s);
+        }
         for stage in &mut self.stages {
             stage.process(frame);
         }
@@ -269,6 +288,44 @@ mod tests {
     }
 
     #[test]
+    fn non_finite_samples_do_not_poison_the_chain() {
+        // One NaN/Inf burst must not latch any stage state (ADR-026): the
+        // block after the glitch is processed normally again.
+        let config = ChainConfig::from_preset(crate::Preset::NoisyRoom);
+        let mut chain = DspChain::from_config(&config);
+        let mut glitch = vec![0.2f32; 480];
+        glitch[10] = f32::NAN;
+        glitch[20] = f32::INFINITY;
+        glitch[30] = f32::NEG_INFINITY;
+        let mut frame = AudioFrame::from_samples(glitch);
+        chain.process(&mut frame);
+        assert!(
+            frame.samples().iter().all(|s| s.is_finite()),
+            "glitch block poisoned output"
+        );
+        let tone: Vec<f32> = (0..480)
+            .map(|i| 0.2 * (2.0 * std::f32::consts::PI * 220.0 * i as f32 / 48_000.0).sin())
+            .collect();
+        let mut frame = AudioFrame::from_samples(tone);
+        chain.process(&mut frame);
+        assert!(frame.samples().iter().all(|s| s.is_finite()));
+        assert!(frame.peak() > 0.05, "chain stayed dead after glitch");
+    }
+
+    #[test]
+    fn denoise_can_be_enabled_at_runtime() {
+        // A chain built with denoising off keeps the (lazy) stage, so the
+        // runtime toggle the UI relies on works (ADR-026).
+        let mut config = ChainConfig::from_preset(crate::Preset::Meeting);
+        config.denoise.enabled = false;
+        let mut chain = DspChain::from_config(&config);
+        assert!(chain.set_enabled("denoise", true));
+        let mut f = AudioFrame::from_samples(vec![0.1f32; 480]);
+        chain.process(&mut f);
+        assert!(f.samples().iter().all(|s| s.is_finite()));
+    }
+
+    #[test]
     fn full_chain_is_stable_on_60s_of_speech() {
         use crate::synth;
         use crate::Preset;
@@ -279,7 +336,8 @@ mod tests {
             .iter()
             .map(|s| s + 0.02 * synth::lcg_noise(&mut noise_state))
             .collect();
-        // NoisyRoom enables every stage, so it is a superset of the other presets.
+        // NoisyRoom exercises the enabled superset for stability purposes
+        // (post ADR-017 it leaves de-reverb/compressor/AGC off by default).
         let config = ChainConfig::from_preset(Preset::NoisyRoom);
         let mut chain = DspChain::from_config(&config);
         assert!(chain.stage_names().contains(&"dereverb"));
