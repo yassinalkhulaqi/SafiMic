@@ -11,4 +11,4 @@ publish = false
 [dependencies]
 safimic-core.workspace = true
 deep_filter = { path = "../../vendor/deepfilternet/libDF", default-features = false, features = ["default-model", "tract"] }
-ndarray = "0.15"
+ndarray = "0.17"
