@@ -9,7 +9,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-cpal = "0.16"
+cpal = "0.18"
 ringbuf = "0.5"
 
 [dev-dependencies]
