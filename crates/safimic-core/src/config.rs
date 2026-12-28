@@ -47,7 +47,7 @@ pub enum EqPreset {
 
 /// High-pass filter settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct HighpassConfig {
     pub enabled: bool,
     /// Cutoff frequency in hertz.
@@ -58,14 +58,18 @@ impl Default for HighpassConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            cutoff_hz: 80.0,
+            // 40 Hz, retuned from 80 Hz on the pinned benchmark (ADR-026):
+            // an 80 Hz minimum-phase high-pass ahead of DeepFilterNet3 cost
+            // 4.0 dB SI-SDR / 0.023 PESQ, while 40 Hz is perceptually neutral
+            // (PESQ +0.004) and still removes DC and handling rumble.
+            cutoff_hz: 40.0,
         }
     }
 }
 
 /// Denoiser settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct DenoiseConfig {
     pub enabled: bool,
     pub engine: DenoiseEngine,
@@ -85,7 +89,7 @@ impl Default for DenoiseConfig {
 
 /// De-reverberation settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct DereverbConfig {
     pub enabled: bool,
     /// 0..=1, how much late reverb is suppressed.
@@ -103,7 +107,7 @@ impl Default for DereverbConfig {
 
 /// Noise gate settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct GateConfig {
     pub enabled: bool,
     /// Level below which the gate closes, in dBFS.
@@ -130,7 +134,7 @@ impl Default for GateConfig {
 
 /// Equalizer settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct EqConfig {
     pub enabled: bool,
     pub preset: EqPreset,
@@ -147,7 +151,7 @@ impl Default for EqConfig {
 
 /// De-esser settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct DeesserConfig {
     pub enabled: bool,
     /// Threshold in dBFS at the sibilance band.
@@ -168,7 +172,7 @@ impl Default for DeesserConfig {
 
 /// Compressor settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct CompressorConfig {
     pub enabled: bool,
     pub threshold_db: f32,
@@ -193,7 +197,7 @@ impl Default for CompressorConfig {
 
 /// Automatic gain control settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AgcConfig {
     pub enabled: bool,
     /// Target RMS level in dBFS.
@@ -214,7 +218,7 @@ impl Default for AgcConfig {
 
 /// Limiter settings.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct LimiterConfig {
     pub enabled: bool,
     /// Output ceiling in dBFS.
@@ -232,7 +236,7 @@ impl Default for LimiterConfig {
 
 /// Full DSP chain configuration.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ChainConfig {
     pub preset: Preset,
     /// 0..=100 global strength slider.
@@ -326,7 +330,8 @@ impl ChainConfig {
     /// and the limiter are not scaled. 100 returns the configuration unchanged.
     pub fn scaled_by_strength(&self) -> Self {
         let mut c = self.clone();
-        let s = self.strength as f32 / 100.0;
+        // Clamp even when validate() was bypassed (direct construction).
+        let s = (self.strength as f32 / 100.0).clamp(0.0, 1.0);
         c.denoise.attenuation_db *= s;
         c.dereverb.amount *= s;
         c.gate.threshold_db -= 24.0 * (1.0 - s);
@@ -375,6 +380,13 @@ impl ChainConfig {
             -80.0,
             0.0,
         )?;
+        if self.gate.open_threshold_db <= self.gate.threshold_db {
+            return Err(ConfigError::Range(
+                "gate.open_threshold_db",
+                self.gate.threshold_db,
+                0.0,
+            ));
+        }
         check_range("gate.attack_ms", self.gate.attack_ms, 0.1, 50.0)?;
         check_range("gate.release_ms", self.gate.release_ms, 5.0, 1000.0)?;
         check_range(
@@ -531,6 +543,24 @@ mod tests {
     fn json_rejects_garbage() {
         assert!(ChainConfig::from_json("{").is_err());
         assert!(ChainConfig::from_json(r#"{"strength": 300}"#).is_err());
+    }
+
+    #[test]
+    fn unknown_json_fields_are_rejected() {
+        // A typo must fail loudly instead of being silently ignored (ADR-026).
+        assert!(ChainConfig::from_json(r#"{"strenght": 20}"#).is_err());
+        assert!(ChainConfig::from_json(r#"{"gate": {"threshold": -20}}"#).is_err());
+    }
+
+    #[test]
+    fn gate_open_must_exceed_close_threshold() {
+        let mut c = ChainConfig::default();
+        c.gate.open_threshold_db = c.gate.threshold_db;
+        assert!(c.validate().is_err());
+        c.gate.open_threshold_db = c.gate.threshold_db - 1.0;
+        assert!(c.validate().is_err());
+        c.gate.open_threshold_db = c.gate.threshold_db + 1.0;
+        assert!(c.validate().is_ok());
     }
 
     #[test]

@@ -42,10 +42,12 @@ impl DeepFilterNet {
     ///
     /// 100 dB (the default) means no limit; 0 dB performs no noise reduction;
     /// values in between cap how far the noise can be pushed down.
+    /// Non-finite values fall back to 100 dB (no limit) instead of poisoning
+    /// the runtime parameters (ADR-026).
     pub fn with_attenuation(attenuation_db: f32) -> Result<Self, InitError> {
+        let attenuation_db = safimic_core::dsp::clamp_finite(attenuation_db, 0.0, 100.0, 100.0);
         let params = df::tract::DfParams::default();
-        let runtime =
-            df::tract::RuntimeParams::default().with_atten_lim(attenuation_db.clamp(0.0, 100.0));
+        let runtime = df::tract::RuntimeParams::default().with_atten_lim(attenuation_db);
         let model =
             df::tract::DfTract::new(params, &runtime).map_err(|e| InitError(e.to_string()))?;
         let frame_size = model.hop_size;
@@ -77,34 +79,46 @@ impl Denoiser for DeepFilterNet {
     }
 
     fn process_frame(&mut self, frame: &mut [f32]) {
-        assert_eq!(
-            frame.len(),
-            self.frame_size,
-            "DeepFilterNet needs {} samples",
-            self.frame_size
-        );
+        // Never panic on the audio thread (ADR-026): a wrong-sized frame is
+        // zero-padded/truncated to the model hop instead.
+        debug_assert_eq!(frame.len(), self.frame_size);
         {
-            let src = ArrayView1::from(&frame[..]);
+            let n = frame.len().min(self.frame_size);
             let mut row = self.noisy.row_mut(0);
-            row.assign(&src);
+            row.fill(0.0);
+            // Sanitize + clamp: the model was trained on [-1, 1] and its
+            // vendor path clips anything beyond +-0.9999.
+            for (dst, src) in row.iter_mut().zip(frame[..n].iter()) {
+                *dst = safimic_core::dsp::sanitize(*src).clamp(-0.9999, 0.9999);
+            }
         }
         let noisy: ArrayView2<f32> = self.noisy.view();
         let enhanced: ArrayViewMut2<f32> = self.enhanced.view_mut();
         match self.model.process(noisy, enhanced) {
             Ok(_snr) => {
+                let n = frame.len().min(self.frame_size);
                 let out = self.enhanced.row(0);
-                frame.copy_from_slice(out.as_slice().expect("contiguous row"));
+                // Row is contiguous by construction (Array2 row-major).
+                if let Some(out_slice) = out.as_slice() {
+                    for (dst, src) in frame[..n].iter_mut().zip(out_slice[..n].iter()) {
+                        *dst = safimic_core::dsp::sanitize(*src);
+                    }
+                }
             }
             Err(_) => {
+                // Passthrough the dry frame instead of a 10 ms hole: the
+                // caller still holds the unmodified input in `frame`
+                // (ADR-026). Count it so the failure stays visible.
                 self.failed_frames += 1;
-                frame.fill(0.0);
             }
         }
     }
 
     fn reset(&mut self) {
         if let Ok(model) = DeepFilterNet::with_attenuation(self.attenuation_db) {
+            let failed = self.failed_frames;
             *self = model;
+            self.failed_frames = failed;
         }
     }
 
