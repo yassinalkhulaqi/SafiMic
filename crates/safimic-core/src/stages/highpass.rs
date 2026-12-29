@@ -14,7 +14,7 @@ pub struct Highpass {
 impl Highpass {
     /// Creates an enabled high-pass at `cutoff_hz` for a 48 kHz stream.
     pub fn new(cutoff_hz: f32) -> Self {
-        let cutoff = cutoff_hz.clamp(20.0, 400.0);
+        let cutoff = crate::dsp::clamp_finite(cutoff_hz, 20.0, 400.0, 40.0);
         Self {
             enabled: true,
             cutoff_hz: cutoff,
@@ -29,7 +29,7 @@ impl Highpass {
 
     /// Changes the cutoff and rebuilds the filter.
     pub fn set_cutoff_hz(&mut self, cutoff_hz: f32) {
-        self.cutoff_hz = cutoff_hz.clamp(20.0, 400.0);
+        self.cutoff_hz = crate::dsp::clamp_finite(cutoff_hz, 20.0, 400.0, 40.0);
         self.filter = Biquad::highpass(self.cutoff_hz, crate::SAMPLE_RATE as f32);
     }
 }

@@ -165,14 +165,28 @@ pub fn process_file(input: &Path, output: &Path, options: &ProcessOptions) -> Re
                 bail!("unknown stage: {name}");
             }
         }
-        for block in samples.chunks_mut(BLOCK_SIZE) {
-            let len = block.len();
+        let input_len = samples.len();
+        let mut out: Vec<f32> = Vec::with_capacity(input_len + BLOCK_SIZE);
+        for block in samples.chunks(BLOCK_SIZE) {
             let mut padded = block.to_vec();
             padded.resize(BLOCK_SIZE, 0.0);
             let mut frame = AudioFrame::from_samples(padded);
             chain.process(&mut frame);
-            block.copy_from_slice(&frame.samples()[..len]);
+            out.extend_from_slice(frame.samples());
         }
+        // Flush: the chain is delayed by its latency, so the final samples
+        // of the input only emerge after `latency` further samples have been
+        // pushed through. Feed silence until they appear, then truncate to
+        // the input length (ADR-026). Without this the tail of every file
+        // lost its last ~30 ms of speech.
+        let flush_blocks = chain.latency_samples().div_ceil(BLOCK_SIZE) + 1;
+        for _ in 0..flush_blocks {
+            let mut frame = AudioFrame::silent(BLOCK_SIZE);
+            chain.process(&mut frame);
+            out.extend_from_slice(frame.samples());
+        }
+        out.truncate(input_len);
+        samples = out;
     }
 
     let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));

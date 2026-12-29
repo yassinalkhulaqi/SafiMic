@@ -14,7 +14,7 @@ mod limiter;
 pub use agc::Agc;
 pub use compressor::Compressor;
 pub use deesser::Deesser;
-pub use denoise::Denoise;
+pub use denoise::{Denoise, DenoiserFactory};
 pub use dereverb::Dereverb;
 pub use eq::Eq;
 pub use gain::Gain;

@@ -47,8 +47,20 @@ impl AudioFrame {
     }
 
     /// Peak absolute level in linear amplitude.
+    ///
+    /// A non-finite sample makes the peak non-finite too, so meters cannot
+    /// silently hide corruption (`f32::max` would drop the NaN).
     pub fn peak(&self) -> f32 {
-        self.samples.iter().fold(0.0, |m, s| m.max(s.abs()))
+        self.samples.iter().fold(0.0f32, |m, s| {
+            let a = s.abs();
+            if !a.is_finite() {
+                f32::NAN
+            } else if m.is_nan() {
+                m
+            } else {
+                m.max(a)
+            }
+        })
     }
 }
 

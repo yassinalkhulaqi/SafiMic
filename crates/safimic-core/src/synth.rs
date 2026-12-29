@@ -67,6 +67,12 @@ pub fn speech_like(seconds: f32) -> Vec<f32> {
 /// The tail level is chosen so that late energy is 3 dB below early energy
 /// (C50 = 3 dB, a typical small room at conversational distance).
 pub fn synthetic_rir(t60: f32) -> Vec<f32> {
+    // Guard the indexing below against absurd values (offline helper).
+    let t60 = if t60.is_finite() && t60 > 0.05 {
+        t60
+    } else {
+        0.05
+    };
     let fs = SAMPLE_RATE as f32;
     let len = (t60 * 1.2 * fs) as usize + 1;
     let mut rir = vec![0.0f32; len];
@@ -118,6 +124,9 @@ pub fn convolve(x: &[f32], h: &[f32]) -> Vec<f32> {
 /// `target` after the best gain, versus everything else.
 pub fn si_sdr(est: &[f32], target: &[f32]) -> f32 {
     let n = est.len().min(target.len());
+    if n == 0 {
+        return f32::NEG_INFINITY;
+    }
     let est = &est[..n];
     let target = &target[..n];
     let dot: f32 = est.iter().zip(target).map(|(e, t)| e * t).sum();

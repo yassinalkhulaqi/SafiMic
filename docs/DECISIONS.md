@@ -337,3 +337,47 @@ links and consistent names; remove committed installer/APK binaries from the git
 PNG icons and checksums) and point downloads to GitHub Releases. Do not rewrite history.
 Consequence: next tag `v0.2.6` will produce consistently named assets; old raw-download links are
 replaced by release links.
+
+## ADR-026 - DSP quality pass: fix the de-esser notch, gate chopping and pre-DFN high-pass
+2026-12-28 - Accepted
+Context: the full chain scored far below DeepFilterNet3 alone on the pinned benchmark
+(SI-SDR 4.05 vs 7.17 dB). A staged ablation on the pinned 45-case set (15-case subset,
+post-DFN application plus live-chain isolation, SI-SDR + PESQ-WB) attributed the gap:
+the 80 Hz high-pass ahead of the denoiser cost 4.0 dB SI-SDR / 0.023 PESQ; the Voice EQ
+cost 0.7 dB SI-SDR; the hard gate cost 0.045 PESQ by chopping soft speech; and the
+de-esser's parallel LP+HP crossover summed to a perfect notch at 6.5 kHz even at unity
+gain (the two Butterworth sections are 180 degrees apart there), removing 5-8 kHz
+presence whenever the stage was enabled. The limiter never engaged on the set.
+Decision: (1) de-esser crossover becomes subtractive (`low + (x - low) * gain`), exact
+at unity gain by construction; (2) the gate becomes a downward expander (-16 dB floor,
+100 ms hold, per-block pre-scan open at zero latency, linear-domain thresholds);
+(3) the limiter ramps a block-peak gain across each block instead of modulating per
+sample into a hard clamp; (4) compressor drops its second smoothing stage, AGC gets a
+symmetric clamp (max_gain 0 = identity) and relaxes to unity in pauses, de-reverb at
+amount 0 is now an exact identity; (5) default high-pass cutoff 80 -> 40 Hz (PESQ-neutral
+in the ablation, still removes DC/rumble); (6) robustness: finite-or clamping in every
+stage constructor, non-finite sanitization at chain entry and in both denoiser
+adapters, dry passthrough (not a silence hole) on DFN inference error, no panics on
+wrong frame sizes, lazy denoise stage that can be enabled at runtime with queued audio
+flushed on toggle, strict config JSON (unknown fields rejected, gate hysteresis
+validated), and `safimic-cli process` flushes the chain latency at EOF instead of
+truncating the last ~30 ms of every file.
+Evidence: 15-case subset, full NoisyRoom chain before -> after: SI-SDR 2.81 -> 5.13 dB,
+PESQ-WB 1.680 -> 1.677 (unchanged); post-DFN stage ablation now at PESQ parity with
+DFN3 alone (gate -0.045 -> -0.006 PESQ, de-esser -0.06 dB SI-SDR at +0.008 PESQ).
+Workspace tests grow from 64 to 77 in safimic-core with transparency, NaN-recovery,
+onset, slew and identity tests per stage. The remaining SI-SDR gap to DFN3 alone is the
+high-pass/EQ timbre shaping itself (phase-sensitive metric; PESQ-neutral), accepted as
+the ADR-017 trade-off, now smaller. Full 45-case regeneration happens with the v0.2.7
+benchmark run.
+Addendum (attenuation sweep, same 15-case subset, DFN-only, attenuation limit varied):
+25 dB -> SI-SDR 8.13 / PESQ 1.817 / DNSMOS OVR 2.80 (SIG 3.44, BAK 3.23);
+50 dB -> 7.93 / 1.760 / 2.91 (SIG 3.23, BAK 3.86);
+85 dB -> 7.91 / 1.684 / 2.84;
+100 dB -> 7.91 / 1.682 / 2.62.
+About 50 dB effective is the balance point (best DNSMOS OVR, PESQ within 0.06 of the
+gentlest setting, strongest background suppression). Preset caps now land there after
+strength scaling: Meeting 100*0.50=50 (unchanged), Gaming 75*0.65~=49, NoisyRoom
+60*0.85~=51, Podcast 100*0.35=35 (deliberately gentle). Previously NoisyRoom ran at
+85 dB effective, which cost about 0.08 PESQ against the DFN-only variant in the live
+isolation - the last measured piece of the full-chain gap.
